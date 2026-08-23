@@ -12,7 +12,7 @@ You can install the official BioGA-X package via `pip`:
 pip install biogax
 ```
 
-Or install the required dependencies directly:
+And install the required dependencies directly:
 
 ```bash
 pip install torch captum deap biopython pandas numpy matplotlib
@@ -26,7 +26,7 @@ A complete directed evolution workflow with BioGA-X involves three straightforwa
 
 ```
 ┌────────────────────────┐     ┌────────────────────────┐     ┌────────────────────────┐
-│  1. Configure Engine   │ ──> │   2. Wrap Deep Model   │ ──> │   3. Run Evolution     │
+│  1. Configure Engine   │ ──> │   2. Wrap DL Model     │ ──> │   3. Run Evolution     │
 │   (BioGAXConfig)       │     │  (TorchModelWrapper)   │     │   (EvolutionEngine)    │
 └────────────────────────┘     └────────────────────────┘     └────────────────────────┘
 ```
@@ -117,14 +117,4 @@ print(f"Best Evolved Sequence: {result.best_sequence}")
 
 The returned `EvolutionResult` contains a Pandas DataFrame tracking fitness and sequence similarity over generations:
 
-```python
-import matplotlib.pyplot as plt
-
-# Plot best score (ru_cnn) and population average (mean_cnn) across generations
-result.history_df.plot(x="gen", y=["ru_cnn", "mean_cnn"], marker="o")
-plt.title("BioGA-X Evolution Trajectory")
-plt.xlabel("Generation")
-plt.ylabel("Target Class Score")
-plt.grid(True)
-plt.show()
-```
+To be updated......
