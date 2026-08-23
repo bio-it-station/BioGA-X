@@ -53,22 +53,28 @@ class EvolutionEngine:
         if not hasattr(creator, "Individual"):
             creator.create("Individual", list, fitness=creator.FitnessMulti)
 
-    def _init_population(self, seed_sequence: str, seed_mask: List[bool]) -> List:
+    def _init_population(self, seed_sequence: str, seed_mask: List[bool], allow_indels: bool = False) -> List:
         alphabet = self.config.alphabet
-        op_map = {
-            "mutation": lambda s, m: BackgroundMutations.mutate_substitutions_masked(s, m, alphabet),
-            "insertion": lambda s, m: BackgroundMutations.insertion_masked(s, m, alphabet, self.config.max_seq_len),
-            "deletion": lambda s, m: BackgroundMutations.deletion_masked(s, m, alphabet),
-            "shuffle": BackgroundMutations.shuffle_segment_masked,
-            "reverse": BackgroundMutations.reverse_segment_masked,
-        }
-        op_names, op_weights = list(op_map.keys()), [1, 1, 1, 1, 1]
+        if allow_indels:
+            op_map = {
+                "mutation": lambda s, m: BackgroundMutations.mutate_substitutions_masked(s, m, alphabet),
+                "insertion": lambda s, m: BackgroundMutations.insertion_masked(s, m, alphabet, self.config.max_seq_len),
+                "deletion": lambda s, m: BackgroundMutations.deletion_masked(s, m, alphabet),
+                "shuffle": BackgroundMutations.shuffle_segment_masked,
+                "reverse": BackgroundMutations.reverse_segment_masked,
+            }
+        else:
+            op_map = {
+                "mutation": lambda s, m: BackgroundMutations.mutate_substitutions_masked(s, m, alphabet),
+                "shuffle": BackgroundMutations.shuffle_segment_masked,
+                "reverse": BackgroundMutations.reverse_segment_masked,
+            }
+        op_names, op_weights = list(op_map.keys()), [1] * len(op_map)
 
         def init_individual_generator():
             op = random.choices(op_names, weights=op_weights, k=1)[0]
             seq_list, mask_list = op_map[op](seed_sequence, seed_mask)
-            L = len(seq_list)
-                    
+            
             ind = creator.Individual(seq_list)
             ind.mask = mask_list
             return ind
@@ -105,9 +111,10 @@ class EvolutionEngine:
             ind.fitness.values = (float(cnn_score), float(sim_score))
 
     def _select_right_upper_topk(self, fits: np.ndarray, w: float = 0.5) -> Tuple[float, float]:
-        cnn, sim = fits[:, 0], fits[:, 1]
+        unique_fits = np.unique(fits, axis=0)
+        cnn, sim = unique_fits[:, 0], unique_fits[:, 1]
         score = w * cnn + (1 - w) * sim
-        k = min(self.config.top_k, len(fits))
+        k = min(self.config.top_k, len(unique_fits))
         topk_idx = np.argsort(score)[-k:]
         return np.mean(cnn[topk_idx]), np.mean(sim[topk_idx])
 
@@ -212,10 +219,10 @@ class EvolutionEngine:
                 print(f"\n⚠️ 由於 Top-K 的進步幅度連續 {self.config.no_growth_limit} 代過小，觸發提早停止機制 (Early Stopping)\n")
                 break
                 
-        # 收尾：提取 Pareto Front
+        # 收尾：提取 Pareto Front 並自動去重 (保留順序)
         front = tools.sortNondominated(pop, len(pop), True)[0]
-        best_front_strs = ["".join(x) for x in front]
-        final_pop_strs = ["".join(x) for x in pop]
+        best_front_strs = list(dict.fromkeys(["".join(x) for x in front]))
+        final_pop_strs = list(dict.fromkeys(["".join(x) for x in pop]))
 
         return EvolutionResult(
             best_sequence=best_overall,

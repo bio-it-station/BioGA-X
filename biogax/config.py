@@ -15,7 +15,7 @@ class BioGAXConfig:
     """
     # 序列與任務設定
     seq_type: SequenceType = SequenceType.PROTEIN
-    max_seq_len: int = 70
+    max_seq_len: int = 100
     target_class: int = 1
     num_classes: int = 2
     

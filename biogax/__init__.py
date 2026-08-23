@@ -1,15 +1,21 @@
 from .config import BioGAXConfig, SequenceType
+from .converter import convert_to_pt
+from .engine import EvolutionEngine, EvolutionResult
 from .models import BaseModelWrapper, TorchModelWrapper
 from .operators import (
-    BaseCrossover, StandardTwoPointCrossover, XAIGuidedCrossover,
-    BaseMutator, StandardMutator, XAIGuidedMutator,
-    BackgroundMutations
+    BackgroundMutations,
+    BaseCrossover,
+    BaseMutator,
+    StandardMutator,
+    StandardTwoPointCrossover,
+    XAIGuidedCrossover,
+    XAIGuidedMutator,
 )
-from .engine import EvolutionEngine, EvolutionResult
 
 __all__ = [
     "BioGAXConfig",
     "SequenceType",
+    "convert_to_pt",
     "BaseModelWrapper",
     "TorchModelWrapper",
     "BaseCrossover",
@@ -20,5 +26,5 @@ __all__ = [
     "XAIGuidedMutator",
     "BackgroundMutations",
     "EvolutionEngine",
-    "EvolutionResult"
+    "EvolutionResult",
 ]
