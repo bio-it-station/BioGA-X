@@ -7,16 +7,16 @@ def smooth_array(arr, window_size):
     return np.convolve(arr, kernel, mode='valid')
 
 # =============================================================================
-# Crossover 策略 (交配)
+# Crossover Strategies
 # =============================================================================
 class BaseCrossover:
-    """交配策略的基礎類別"""
+    """Base class for crossover strategies."""
     def __call__(self, ind1, ind2, saliency1=None, saliency2=None):
         raise NotImplementedError
 
 
 class StandardTwoPointCrossover(BaseCrossover):
-    """標準兩點交配策略 (考量 Mask)"""
+    """Standard two-point crossover strategy (mask-aware)."""
     def __init__(self, min_k=3, max_k=8, align_mode="left"):
         self.min_k = min_k
         self.max_k = max_k
@@ -68,7 +68,7 @@ class StandardTwoPointCrossover(BaseCrossover):
 
 
 class XAIGuidedCrossover(BaseCrossover):
-    """XAI 引導交配策略：根據 Saliency Map 差異進行基因片段交換"""
+    """XAI-guided crossover strategy: exchanges gene segments based on saliency map differences."""
     def __init__(self, min_k=3, max_k=8, align_mode="left"):
         self.min_k = min_k
         self.max_k = max_k
@@ -139,7 +139,7 @@ class XAIGuidedCrossover(BaseCrossover):
         success1, child1 = self._repair_individual(ind1, ind2, saliency1, saliency2)
         success2, child2 = self._repair_individual(ind2, ind1, saliency2, saliency1)
 
-        # 若 XAI 交換失敗，則退回標準兩點交配
+        # Fallback to standard two-point crossover if XAI crossover fails
         if not success1 and not success2:
             return self.fallback_crossover(ind1, ind2, saliency1, saliency2)
 
@@ -147,16 +147,16 @@ class XAIGuidedCrossover(BaseCrossover):
 
 
 # =============================================================================
-# Mutation 策略 (突變)
+# Mutation Strategies
 # =============================================================================
 class BaseMutator:
-    """突變策略的基礎類別"""
+    """Base class for mutation strategies."""
     def __call__(self, individual, alphabet, saliency=None):
         raise NotImplementedError
 
 
 class StandardMutator(BaseMutator):
-    """標準隨機突變"""
+    """Standard random mutation."""
     def __init__(self, indpb=0.05):
         self.indpb = indpb
 
@@ -175,7 +175,7 @@ class StandardMutator(BaseMutator):
 
 
 class XAIGuidedMutator(BaseMutator):
-    """XAI 引導突變：Saliency 越低 (越不重要) 的位置，突變機率越高"""
+    """XAI-guided mutation: positions with lower saliency (less important) have higher mutation probabilities."""
     def __init__(self, base_prob=0.05, factor=3):
         self.base_prob = base_prob
         self.factor = factor
@@ -211,10 +211,10 @@ class XAIGuidedMutator(BaseMutator):
 
 
 # =============================================================================
-# 背景隨機變異 (用於初始化種群)
+# Background Random Mutations (Used for Population Initialization)
 # =============================================================================
 class BackgroundMutations:
-    """初始化階段提供多樣性的各種背景變異操作"""
+    """Various background mutation operations to provide diversity during population initialization."""
     
     @staticmethod
     def mutate_substitutions_masked(seq, mask, alphabet, min_k=1, max_k=5):

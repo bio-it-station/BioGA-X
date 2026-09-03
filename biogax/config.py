@@ -10,39 +10,39 @@ class SequenceType(str, Enum):
 @dataclass
 class BioGAXConfig:
     """
-    BioGA-X 演化引擎的核心參數設定 (Configuration)
-    統整原本散落在 main.ipynb 的全域變數，方便使用者管理與 IDE 自動補全。
+    Core configuration for the BioGA-X evolution engine.
+    Consolidates global variables originally scattered across notebooks for easier management and IDE auto-completion.
     """
-    # 序列與任務設定
+    # Sequence and task settings
     seq_type: SequenceType = SequenceType.PROTEIN
     max_seq_len: int = 100
     target_class: int = 1
     num_classes: int = 2
     
-    # GA 基礎參數
+    # Basic GA parameters
     pop_size: int = 100
     n_gen: int = 100
     base_mut_prob: float = 0.05
     align_mode: str = "left"
     
-    # 提早停止 (Early Stopping) 與 Top-K 評估參數
+    # Early stopping and Top-K evaluation parameters
     top_k: int = 20
     growth_threshold: float = 0.001
     no_growth_limit: int = 3
     
-    # XAI (Captum IG) 相關設定
+    # XAI (Captum IG) settings
     ig_steps: int = 30
-    xai_guided_p: float = 0.5  # 決定使用 XAI引導 (Crossover/Mutation) 的機率
+    xai_guided_p: float = 0.5  # Probability of using XAI-guided operators (crossover/mutation)
     
-    # 硬體設備
-    device: str = "cuda"  # 預設字串，後續可在 Wrapper 或 Engine 轉為 torch.device
+    # Hardware device
+    device: str = "cuda"  # Default string, converted to torch.device in Wrapper or Engine
 
     @property
     def alphabet(self) -> List[str]:
-        """根據序列類型自動返回對應的字母表 (取代原本的 SequenceConfig)"""
+        """Automatically returns the corresponding alphabet based on sequence type (replaces SequenceConfig)."""
         if self.seq_type == SequenceType.DNA or self.seq_type == SequenceType.RNA:
             return list("ACGT")
         elif self.seq_type == SequenceType.PROTEIN:
             return list("ACDEFGHIKLMNPQRSTVWY")
         else:
-            raise ValueError(f"不支援的序列類型: {self.seq_type}")
+            raise ValueError(f"Unsupported sequence type: {self.seq_type}")
