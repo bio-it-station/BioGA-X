@@ -292,3 +292,176 @@ Container dataclass storing optimization outputs and trajectory statistics.
 | `history_df` | `pandas.DataFrame` | Generation-by-generation summary containing columns: `gen`, `mean_cnn`, `mean_sim`, `ru_cnn`, `ru_sim`. |
 | `pareto_front` | `List[str]` | Non-dominated Pareto-optimal sequences balancing model fitness and sequence similarity. |
 | `final_population` | `List[str]` | Complete set of candidate sequences in the final generation population. |
+| `final_fitness` | `Optional[np.ndarray]` | Fitness array of shape `(N, 2)` storing `[model_score, seq_similarity]` for each individual in the final population. |
+| `final_pop` | `Optional[List]` | Complete list of DEAP individuals from the final generation. |
+
+
+---
+
+## 6. Visualization Module (`biogax.visualization`)
+
+BioGA-X provides a dedicated visualization module containing publication-ready plotting utilities to evaluate sequence logos, evolutionary convergence trajectories, and multi-objective Pareto trade-offs.
+
+All functions are exposed at the top-level package namespace:
+```python
+from biogax import (
+    plot_sequence_logo,
+    plot_evolution_history,
+    plot_pareto_scatter
+)
+```
+
+---
+
+### `plot_sequence_logo`
+
+Generates a publication-quality Sequence Logo visualization with reference axis alignment. Supports DNA, RNA, and Protein sequences with adaptive scaling, customizable gradients (Match vs. Mutant), and region-of-interest (ROI) zooming.
+
+#### Parameters
+
+| Parameter | Type | Required / Optional | Default Value | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `target` | `Union[EvolutionResult, List[str]]` | **Required** | N/A | `EvolutionResult` instance or a list of evolved sequence strings. |
+| `ref_seq` | `str` | **Required** | `None` | Reference/seed sequence for alignment and mutation contrast. |
+| `config` | `BioGAXConfig` | Optional | `None` | Configuration object to auto-infer alphabet, `align_mode`, `max_seq_len`, and `top_k`. |
+| `top_k` | `int` | Optional | `None` | Number of top-performing sequences to visualize. Defaults to `config.top_k` or all sequences. |
+| `alphabet` | `List[str]` | Optional | `None` | Custom alphabet list (e.g. `["A", "C", "G", "T"]`). Auto-inferred if `None`. |
+| `align_mode` | `str` | Optional | `None` | Alignment padding direction: `"left"` or `"right"`. Auto-inferred from `config.align_mode` if available. |
+| `max_len` | `int` | Optional | `None` | Maximum window length $L$ for alignment padding/truncation. |
+| `window` | `Tuple[int, int]` | Optional | `None` | Region of Interest (ROI) slicing `(start_idx, end_idx)` (0-indexed). |
+| `match_colors` | `List[str]` | Optional | `["#E0E0E0", "#808080", "#006400"]` | Color gradient for residues matching the reference sequence. |
+| `mismatch_colors` | `List[str]` | Optional | `["#E0E0E0", "#FFB6C1", "#B22222"]` | Color gradient for mutated residues. |
+| `title` | `str` | Optional | `None` | Custom plot title. |
+| `ax` | `matplotlib.axes.Axes` | Optional | `None` | Existing Matplotlib Axes to render on. If `None`, a new Figure and Axes are created. |
+| `figsize` | `Tuple[float, float]` | Optional | `None` | Figure dimensions `(width, height)`. Dynamically scaled based on sequence length if `None`. |
+| `dpi` | `int` | Optional | `300` | Resolution of the generated plot. |
+| `show_colorbar` | `bool` | Optional | `True` | Whether to display the Match/Mutant frequency colorbar legend. |
+| `save_path` | `str` | Optional | `None` | Path to save the plot figure (e.g. `"logo.pdf"`, `"logo.png"`). |
+| `show` | `bool` | Optional | `False` | Whether to call `plt.show()` immediately. |
+
+#### Returns
+- **`Tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]`**: The figure and axes objects.
+
+#### Code Examples
+
+##### Example 1: Basic Usage with `EvolutionResult`
+```python
+from biogax import plot_sequence_logo
+
+fig, ax = plot_sequence_logo(
+    target=result,
+    ref_seq=seed_sequence,
+    config=config,
+    top_k=20,
+    show=True
+)
+```
+
+##### Example 2: Region-of-Interest (ROI) Zooming and High-DPI Export
+```python
+# Focus on mutation hotspot residues 20 to 50
+fig, ax = plot_sequence_logo(
+    target=result,
+    ref_seq=seed_sequence,
+    config=config,
+    window=(20, 50),
+    title="Hotspot Logo (Residues 20-50)",
+    save_path="hotspot_logo.pdf",
+    dpi=300
+)
+```
+
+##### Example 3: Multi-Subplot Layout
+```python
+import matplotlib.pyplot as plt
+from biogax import plot_sequence_logo
+
+fig, axes = plt.subplots(2, 1, figsize=(16, 8))
+
+# Subplot 1: Method A results
+plot_sequence_logo(result_a, ref_seq=seed_seq, config=config, ax=axes[0], title="Standard GA")
+
+# Subplot 2: Method B results
+plot_sequence_logo(result_b, ref_seq=seed_seq, config=config, ax=axes[1], title="BioGA-X Guided")
+
+plt.tight_layout()
+fig.savefig("comparison_logo.png", dpi=300)
+```
+
+---
+
+### `plot_evolution_history`
+
+Plots the generation-by-generation evolution convergence trajectory for Top-K individuals across generations. The primary (left) axis displays the Top-K Model Score, and the secondary (right) axis displays the Top-K Sequence Similarity.
+
+#### Parameters
+
+| Parameter | Type | Required / Optional | Default Value | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `history` | `Union[EvolutionResult, pd.DataFrame]` | **Required** | N/A | `EvolutionResult` object or the `history_df` DataFrame. |
+| `config` | `BioGAXConfig` | Optional | `None` | Configuration object used to retrieve `top_k`. |
+| `top_k` | `int` | Optional | `None` | Top-K threshold to annotate and label (defaults to `config.top_k` or `20`). |
+| `title` | `str` | Optional | `None` | Custom plot title (defaults to `"BioGA-X evolution history (Top-{k} convergence)"`). |
+| `ax` | `matplotlib.axes.Axes` | Optional | `None` | Matplotlib axes to render on. |
+| `figsize` | `Tuple[float, float]` | Optional | `(8.0, 4.5)` | Figure dimension `(width, height)`. |
+| `dpi` | `int` | Optional | `300` | Resolution of the plot. |
+| `save_path` | `str` | Optional | `None` | Filepath to save the plot figure. |
+| `show` | `bool` | Optional | `False` | Whether to call `plt.show()` immediately. |
+
+#### Returns
+- **`Tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]`**: `(fig, ax1)` where `ax1` is the primary axis.
+
+#### Code Example
+```python
+from biogax import plot_evolution_history
+
+fig, ax = plot_evolution_history(
+    history=result,
+    config=config,
+    top_k=20,
+    save_path="convergence_curve.png",
+    show=True
+)
+```
+
+---
+
+### `plot_pareto_scatter`
+
+Plots the Pareto front distribution for the final population, contrasting the overall population against the Top-K right-upper non-dominated representative individuals.
+
+#### Parameters
+
+| Parameter | Type | Required / Optional | Default Value | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `target` | `Union[EvolutionResult, List, np.ndarray]` | **Required** | N/A | `EvolutionResult` instance, list of DEAP individuals (`final_pop`), or an `(N, 2)` fitness array. |
+| `config` | `BioGAXConfig` | Optional | `None` | Configuration object used to infer default `top_k`. |
+| `top_k` | `int` | Optional | `None` | Number of top right-upper individuals to highlight. |
+| `w` | `float` | Optional | `0.5` | Weight for scalarized rank score: `w * Score + (1 - w) * Similarity`.
+| `title` | `str` | Optional | `None` | Custom plot title. |
+| `xlabel` | `str` | Optional | `"Similarity (Needleman–Wunsch)"` | Horizontal axis label. |
+| `ylabel` | `str` | Optional | `"CNN score (target probability)"` | Vertical axis label. |
+| `pop_color` | `str` | Optional | `"#2b5c8f"` | Scatter color for general population points. |
+| `topk_color` | `str` | Optional | `"#e76f51"` | Scatter color for highlighted Top-K points. |
+| `ax` | `matplotlib.axes.Axes` | Optional | `None` | Matplotlib axes to render on. |
+| `figsize` | `Tuple[float, float]` | Optional | `(7.0, 6.0)` | Figure dimension `(width, height)`. |
+| `dpi` | `int` | Optional | `300` | Resolution of the plot. |
+| `save_path` | `str` | Optional | `None` | Filepath to save the plot figure. |
+| `show` | `bool` | Optional | `False` | Whether to call `plt.show()` immediately. |
+
+#### Returns
+- **`Tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]`**: The figure and axes objects.
+
+#### Code Example
+```python
+from biogax import plot_pareto_scatter
+
+fig, ax = plot_pareto_scatter(
+    target=result,
+    config=config,
+    top_k=20,
+    w=0.5,
+    save_path="pareto_scatter.png",
+    show=True
+)
+```

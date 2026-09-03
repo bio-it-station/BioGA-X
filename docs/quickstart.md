@@ -113,8 +113,40 @@ print(f"Best Evolved Sequence: {result.best_sequence}")
 
 ---
 
-### Step 4: Visualize Evolution Trajectory
+### Step 4: Visualize Evolution Trajectory and Population
 
-The returned `EvolutionResult` contains a Pandas DataFrame tracking fitness and sequence similarity over generations:
+BioGA-X provides built-in visualization tools to inspect optimization dynamics, sequence conservation, and multi-objective Pareto trade-offs:
 
-To be updated......
+```python
+from biogax import plot_sequence_logo, plot_evolution_history, plot_pareto_scatter
+
+# 1. Sequence Logo with Reference Alignment
+# Visualizes residue conservation and mutation hotspots compared to the initial seed
+fig_logo, ax_logo = plot_sequence_logo(
+    target=result,
+    ref_seq=seed_seq,
+    config=config,
+    top_k=20,
+    show=True
+)
+
+# 2. GA Convergence Trajectory (Top-K)
+# Tracks dual-axis convergence of target model score and sequence similarity across generations
+fig_hist, ax_hist = plot_evolution_history(
+    history=result,
+    config=config,
+    top_k=20,
+    show=True
+)
+
+# 3. Pareto Front Scatter Plot
+# Visualizes the trade-off between model prediction score and sequence similarity in the final population
+fig_pareto, ax_pareto = plot_pareto_scatter(
+    target=result,
+    config=config,
+    top_k=20,
+    show=True
+)
+```
+
+For more details on customization options (e.g. subplots embedding, ROI window slicing, custom colormaps, and saving figures), see the [API Reference](api_reference.md#6-visualization-module-biogaxvisualization).

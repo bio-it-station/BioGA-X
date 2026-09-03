@@ -11,6 +11,12 @@ from .operators import (
     XAIGuidedCrossover,
     XAIGuidedMutator,
 )
+from .visualization import (
+    plot_evolution_history,
+    plot_final_pareto_scatter,
+    plot_pareto_scatter,
+    plot_sequence_logo,
+)
 
 __all__ = [
     "BioGAXConfig",
@@ -27,4 +33,8 @@ __all__ = [
     "BackgroundMutations",
     "EvolutionEngine",
     "EvolutionResult",
+    "plot_sequence_logo",
+    "plot_evolution_history",
+    "plot_pareto_scatter",
+    "plot_final_pareto_scatter",
 ]

@@ -24,6 +24,8 @@ class EvolutionResult:
     history_df: pd.DataFrame
     pareto_front: List[str]
     final_population: List[str]
+    final_fitness: Optional[np.ndarray] = None
+    final_pop: Optional[List] = None
 
 
 class EvolutionEngine:
@@ -224,10 +226,14 @@ class EvolutionEngine:
         best_front_strs = list(dict.fromkeys(["".join(x) for x in front]))
         final_pop_strs = list(dict.fromkeys(["".join(x) for x in pop]))
 
+        final_fits = np.array([ind.fitness.values for ind in pop], dtype=float)
+
         return EvolutionResult(
             best_sequence=best_overall,
             best_score=float(best_score),
             history_df=pd.DataFrame(history),
             pareto_front=best_front_strs,
-            final_population=final_pop_strs
+            final_population=final_pop_strs,
+            final_fitness=final_fits,
+            final_pop=pop
         )

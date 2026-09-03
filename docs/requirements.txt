@@ -7,3 +7,5 @@ deap
 biopython
 pandas
 numpy
+matplotlib
+logomaker
