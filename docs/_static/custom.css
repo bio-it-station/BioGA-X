@@ -1,0 +1,39 @@
+/* BioGA-X Custom Documentation Styling */
+
+/* Prevent table first column from breaking code words awkwardly */
+.wy-table-responsive table td:first-child code,
+table.docutils td:first-child code {
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+}
+
+/* Ensure adequate column width for class and function names */
+.wy-table-responsive table td:first-child,
+table.docutils td:first-child {
+    min-width: 260px;
+    width: 35% !important;
+    vertical-align: top;
+}
+
+.wy-table-responsive table td:nth-child(2),
+table.docutils td:nth-child(2) {
+    width: 65% !important;
+    vertical-align: top;
+}
+
+/* Hide table headers if an empty thead is rendered */
+.api-summary-table thead,
+table.no-header thead {
+    display: none !important;
+}
+
+/* Clean up table padding and borders for scVelo aesthetic */
+table.docutils {
+    width: 100% !important;
+    margin-bottom: 20px;
+}
+
+table.docutils td {
+    padding: 9px 12px !important;
+    line-height: 1.55;
+}
