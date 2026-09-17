@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from enum import Enum
-from typing import List
+from typing import List, Optional, Tuple
 
 class SequenceType(str, Enum):
     DNA = "DNA"
@@ -18,7 +18,7 @@ class BioGAXConfig:
     max_seq_len: int = 100
     target_class: int = 1
     num_classes: int = 2
-    
+
     # Basic GA parameters
     pop_size: int = 100
     n_gen: int = 100
@@ -29,6 +29,16 @@ class BioGAXConfig:
     top_k: int = 20
     growth_threshold: float = 0.001
     no_growth_limit: int = 3
+
+    # Multi-objective weights (CNN model score vs Sequence similarity)
+    cnn_weight: float = 0.5   # Weight for model target score (default: 0.5)
+    sim_weight: float = 0.5   # Weight for sequence similarity (default: 0.5)
+
+    # RNA / CDS region and synonymous evolution settings
+    cds_start: Optional[int] = None  # 0-indexed start position of CDS (e.g. ATG/AUG index). If None, treated without CDS boundary constraints.
+    cds_end: Optional[int] = None    # Exclusive end position of CDS. If None, determined based on has_stop_codon and sequence length.
+    has_stop_codon: bool = False     # Whether sequence/CDS ends with a stop codon. If True, terminal 3 nucleotides are locked (protected).
+    is_synonymous: bool = True       # Whether to enforce synonymous mutations in CDS when cds_start is provided.
     
     # XAI (Captum IG) settings
     ig_steps: int = 30
@@ -36,6 +46,14 @@ class BioGAXConfig:
     
     # Hardware device
     device: str = "cuda"  # Default string, converted to torch.device in Wrapper or Engine
+
+    @property
+    def normalized_weights(self) -> Tuple[float, float]:
+        """Automatically normalizes objective weights to sum to 1.0 (w_cnn, w_sim)."""
+        total = self.cnn_weight + self.sim_weight
+        if total <= 0:
+            return (0.5, 0.5)
+        return (self.cnn_weight / total, self.sim_weight / total)
 
     @property
     def alphabet(self) -> List[str]:

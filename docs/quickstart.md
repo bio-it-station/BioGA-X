@@ -35,7 +35,7 @@ A complete directed evolution workflow with BioGA-X involves three straightforwa
 
 ### Step 1: Configure Evolution Parameters
 
-Set up target sequence specifications, genetic algorithm population parameters, and XAI guidance settings:
+Set up target sequence specifications, genetic algorithm population parameters, multi-objective trade-off weights, and XAI guidance settings:
 
 ```python
 from biogax import BioGAXConfig, SequenceType
@@ -49,9 +49,13 @@ config = BioGAXConfig(
     target_class=1,                 # Target class index to maximize
     top_k=20,                       # Elite population tracked for convergence
     xai_guided_p=0.5,               # Probability of applying XAI-guided operators
+    cnn_weight=0.6,                 # Weight for model target score (default: 0.5)
+    sim_weight=0.4,                 # Weight for sequence similarity (default: 0.5)
     device="cuda"                   # Hardware device ("cuda" or "cpu")
 )
 ```
+
+> **Note on Multi-Objective Weights:** `cnn_weight` and `sim_weight` control the balance between maximizing deep learning model predictions and preserving sequence homology (Needleman–Wunsch similarity). BioGA-X automatically normalizes these weights (`config.normalized_weights`) to guide Top-K elite selection and determine the overall best individual.
 
 ---
 
@@ -106,9 +110,10 @@ result = engine.evolve(seed_sequence=seed_seq, seed_mask=seed_mask)
 
 # 4. Inspect optimization results
 print("================ Optimization Summary ================")
-print(f"Original Seed Score : {model_wrapper.predict([seed_seq])[0]:.4f}")
-print(f"Best Evolved Score  : {result.best_score:.4f}")
-print(f"Best Evolved Sequence: {result.best_sequence}")
+print(f"Original Seed Score    : {model_wrapper.predict([seed_seq])[0]:.4f}")
+print(f"Best Evolved Score     : {result.best_score:.4f}")
+print(f"Best Evolved Similarity: {result.best_sim_score:.4f}")
+print(f"Best Evolved Sequence  : {result.best_sequence}")
 ```
 
 ---
@@ -140,7 +145,8 @@ fig_hist, ax_hist = plot_evolution_history(
 )
 
 # 3. Pareto Front Scatter Plot
-# Visualizes the trade-off between model prediction score and sequence similarity in the final population
+# Visualizes the trade-off between model prediction score and sequence similarity in the final population.
+# Automatically applies config.normalized_weights to identify Top-K right-upper individuals.
 fig_pareto, ax_pareto = plot_pareto_scatter(
     target=result,
     config=config,
@@ -149,4 +155,65 @@ fig_pareto, ax_pareto = plot_pareto_scatter(
 )
 ```
 
-For more details on customization options (e.g. subplots embedding, ROI window slicing, custom colormaps, and saving figures), see the [API Reference](api_reference.md#6-visualization-module-biogaxvisualization).
+---
+
+## Advanced Feature: RNA Optimization with CDS & Synonymous Mutations
+
+When engineering mRNA constructs (e.g., mRNA vaccines or therapeutic mRNAs), you often want to optimize sequence properties (such as secondary structure stability, translation efficiency, or functional scores predicted by a deep learning model) while **strictly preserving the exact amino acid sequence** encoded by the open reading frame (CDS), avoiding frameshifts, and preserving untranslated regions (UTRs).
+
+BioGA-X provides native, end-to-end support for RNA sequences with coding regions:
+
+```python
+from biogax import (
+    BioGAXConfig,
+    SequenceType,
+    EvolutionEngine,
+    translate_sequence
+)
+
+# Example mRNA sequence: 5' UTR (12 nt) + CDS (30 nt, starts with AUG, ends with UAA) = 42 nt
+# Coding region translated: Met Ala Lys Asp Met Glu Val Gly Thr Stop -> MAKDMEVGT*
+mrna_seq = "CUGCACUCUGUUAUGGCAAAAGAUAUGGAGGUUGGUACUUAA"
+cds_start = 12
+cds_end = 42
+
+# 1. Configure RNA synonymous evolution and multi-objective weights
+config = BioGAXConfig(
+    seq_type=SequenceType.RNA,
+    max_seq_len=len(mrna_seq),
+    cds_start=cds_start,
+    cds_end=cds_end,
+    has_stop_codon=True,       # Automatically locks the stop codon (UAA) from mutation
+    is_synonymous=True,        # Enforces synonymous mutations in CDS
+    cnn_weight=0.7,            # Prioritize target model prediction score
+    sim_weight=0.3,            # Balance sequence conservation
+    pop_size=50,
+    n_gen=30,
+    device="cuda"
+)
+
+# 2. Run directed evolution
+engine = EvolutionEngine(config=config, model=model_wrapper)
+result = engine.evolve(seed_sequence=mrna_seq)
+
+# 3. Verify 100% protein sequence preservation
+orig_protein = translate_sequence(mrna_seq, cds_start=cds_start, cds_end=cds_end)
+evolved_protein = translate_sequence(result.best_sequence, cds_start=cds_start, cds_end=cds_end)
+
+print("Original Protein :", orig_protein)
+print("Evolved Protein  :", evolved_protein)
+assert orig_protein == evolved_protein, "Protein translation must be 100% preserved!"
+
+print(f"Best Evolved Score     : {result.best_score:.4f}")
+print(f"Best Evolved Similarity: {result.best_sim_score:.4f}")
+```
+
+### How RNA Synonymous Evolution Works
+- **Frame-Preserving Crossover (`InFrameCrossover`)**: Within the CDS region, crossover cut sites and exchange lengths are strictly snapped to codon boundaries (`cds_start + 3*k`, length as a multiple of 3), preventing frameshift mutations. Normal cut sites are permitted within 5' and 3' UTRs.
+- **Synonymous Codon Mutation (`SynonymousMutator`)**: In the CDS, unmasked codons mutate only to synonymous codons that produce the identical amino acid, while avoiding premature stop codons when `has_stop_codon=False`. 5' and 3' UTRs undergo nucleotide substitutions.
+- **Stop Codon Protection**: When `has_stop_codon=True`, the terminating 3 nucleotides (e.g., `UAA`, `UAG`, `UGA`) are automatically masked and protected from modification.
+- **Synonymous Population Seeding**: Population initialization (`BackgroundMutations.mutate_rna_synonymous_population_seed`) introduces diverse synonymous codons into the CDS and random substitutions/shuffles into UTRs while strictly guaranteeing 100% amino acid identity across the starting population.
+
+---
+
+For more details on customization options (e.g. subplots embedding, ROI window slicing, custom colormaps, and saving figures), see the [API Reference](api_reference.md).

@@ -332,7 +332,7 @@ def plot_pareto_scatter(
     target: Union[EvolutionResult, List, np.ndarray],
     config: Optional[BioGAXConfig] = None,
     top_k: Optional[int] = None,
-    w: float = 0.5,
+    w: Optional[float] = None,
     title: Optional[str] = None,
     xlabel: str = "Similarity (Needleman–Wunsch)",
     ylabel: str = "Model score (Target probability)",
@@ -405,6 +405,13 @@ def plot_pareto_scatter(
     # Determine Top-K count
     k = top_k or kwargs.get("k") or (config.top_k if config is not None and hasattr(config, "top_k") else 20)
     k = min(int(k), len(fits))
+
+    # Determine weight w for Top-K scoring (defaults to config.normalized_weights[0] or 0.5)
+    if w is None:
+        if config is not None and hasattr(config, "normalized_weights"):
+            w = config.normalized_weights[0]
+        else:
+            w = 0.5
 
     # Calculate Top-K Right-Upper selection indices: w * CNN + (1 - w) * Sim
     scores = w * cnn_scores + (1.0 - w) * sim_scores

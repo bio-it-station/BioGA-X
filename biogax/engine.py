@@ -12,7 +12,8 @@ from .operators import (
     BaseCrossover, BaseMutator,
     StandardTwoPointCrossover, StandardMutator,
     XAIGuidedCrossover, XAIGuidedMutator,
-    BackgroundMutations
+    InFrameCrossover, SynonymousMutator,
+    BackgroundMutations, resolve_cds_boundaries
 )
 
 
@@ -26,6 +27,7 @@ class EvolutionResult:
     final_population: List[str]
     final_fitness: Optional[np.ndarray] = None
     final_pop: Optional[List] = None
+    best_sim_score: Optional[float] = None
 
 
 class EvolutionEngine:
@@ -41,9 +43,30 @@ class EvolutionEngine:
         self.config = config
         self.model = model
         
-        # Default to XAI strategies; custom strategies can also be provided externally
-        self.crossover = crossover_strategy or XAIGuidedCrossover(align_mode=config.align_mode)
-        self.mutator = mutation_strategy or XAIGuidedMutator(base_prob=config.base_mut_prob)
+        # Check whether RNA synonymous evolution mode is active
+        self.is_rna_syn = (
+            config.seq_type == SequenceType.RNA 
+            and config.is_synonymous 
+            and config.cds_start is not None
+        )
+
+        # Setup crossover and mutation operators
+        if self.is_rna_syn:
+            self.crossover = crossover_strategy or InFrameCrossover(
+                align_mode=config.align_mode,
+                cds_start=config.cds_start,
+                cds_end=config.cds_end,
+                has_stop_codon=config.has_stop_codon,
+            )
+            self.mutator = mutation_strategy or SynonymousMutator(
+                indpb=config.base_mut_prob,
+                cds_start=config.cds_start,
+                cds_end=config.cds_end,
+                has_stop_codon=config.has_stop_codon,
+            )
+        else:
+            self.crossover = crossover_strategy or XAIGuidedCrossover(align_mode=config.align_mode)
+            self.mutator = mutation_strategy or XAIGuidedMutator(base_prob=config.base_mut_prob)
         
         self.toolbox = base.Toolbox()
         self._setup_deap()
@@ -57,29 +80,44 @@ class EvolutionEngine:
 
     def _init_population(self, seed_sequence: str, seed_mask: List[bool], allow_indels: bool = False) -> List:
         alphabet = self.config.alphabet
-        if allow_indels:
-            op_map = {
-                "mutation": lambda s, m: BackgroundMutations.mutate_substitutions_masked(s, m, alphabet),
-                "insertion": lambda s, m: BackgroundMutations.insertion_masked(s, m, alphabet, self.config.max_seq_len),
-                "deletion": lambda s, m: BackgroundMutations.deletion_masked(s, m, alphabet),
-                "shuffle": BackgroundMutations.shuffle_segment_masked,
-                "reverse": BackgroundMutations.reverse_segment_masked,
-            }
+        if self.is_rna_syn:
+            # Synonymous population initialization respecting CDS boundaries and amino acid conservation
+            def init_individual_generator():
+                seq_list, mask_list = BackgroundMutations.mutate_rna_synonymous_population_seed(
+                    seq=seed_sequence,
+                    mask=seed_mask,
+                    alphabet=alphabet,
+                    cds_start=self.config.cds_start,
+                    cds_end=self.config.cds_end,
+                    has_stop_codon=self.config.has_stop_codon,
+                )
+                ind = creator.Individual(seq_list)
+                ind.mask = mask_list
+                return ind
         else:
-            op_map = {
-                "mutation": lambda s, m: BackgroundMutations.mutate_substitutions_masked(s, m, alphabet),
-                "shuffle": BackgroundMutations.shuffle_segment_masked,
-                "reverse": BackgroundMutations.reverse_segment_masked,
-            }
-        op_names, op_weights = list(op_map.keys()), [1] * len(op_map)
+            if allow_indels:
+                op_map = {
+                    "mutation": lambda s, m: BackgroundMutations.mutate_substitutions_masked(s, m, alphabet),
+                    "insertion": lambda s, m: BackgroundMutations.insertion_masked(s, m, alphabet, self.config.max_seq_len),
+                    "deletion": lambda s, m: BackgroundMutations.deletion_masked(s, m, alphabet),
+                    "shuffle": BackgroundMutations.shuffle_segment_masked,
+                    "reverse": BackgroundMutations.reverse_segment_masked,
+                }
+            else:
+                op_map = {
+                    "mutation": lambda s, m: BackgroundMutations.mutate_substitutions_masked(s, m, alphabet),
+                    "shuffle": BackgroundMutations.shuffle_segment_masked,
+                    "reverse": BackgroundMutations.reverse_segment_masked,
+                }
+            op_names, op_weights = list(op_map.keys()), [1] * len(op_map)
 
-        def init_individual_generator():
-            op = random.choices(op_names, weights=op_weights, k=1)[0]
-            seq_list, mask_list = op_map[op](seed_sequence, seed_mask)
-            
-            ind = creator.Individual(seq_list)
-            ind.mask = mask_list
-            return ind
+            def init_individual_generator():
+                op = random.choices(op_names, weights=op_weights, k=1)[0]
+                seq_list, mask_list = op_map[op](seed_sequence, seed_mask)
+                
+                ind = creator.Individual(seq_list)
+                ind.mask = mask_list
+                return ind
 
         self.toolbox.register("individual", init_individual_generator)
         self.toolbox.register("population", tools.initRepeat, list, self.toolbox.individual)
@@ -112,10 +150,13 @@ class EvolutionEngine:
             sim_score = self._needleman_wunsch_similarity(seq, ref_seq)
             ind.fitness.values = (float(cnn_score), float(sim_score))
 
-    def _select_right_upper_topk(self, fits: np.ndarray, w: float = 0.5) -> Tuple[float, float]:
+    def _select_right_upper_topk(self, fits: np.ndarray, w: Optional[float] = None) -> Tuple[float, float]:
+        # If w is not specified, default to the normalized CNN weight from config
+        if w is None:
+            w = self.config.normalized_weights[0]
         unique_fits = np.unique(fits, axis=0)
         cnn, sim = unique_fits[:, 0], unique_fits[:, 1]
-        score = w * cnn + (1 - w) * sim
+        score = w * cnn + (1.0 - w) * sim
         k = min(self.config.top_k, len(unique_fits))
         topk_idx = np.argsort(score)[-k:]
         return np.mean(cnn[topk_idx]), np.mean(sim[topk_idx])
@@ -124,6 +165,17 @@ class EvolutionEngine:
         """Execute the complete NSGA-II evolution workflow."""
         if seed_mask is None:
             seed_mask = [False] * len(seed_sequence)
+        else:
+            seed_mask = list(seed_mask)
+
+        # Automatically protect the stop codon if has_stop_codon is True and cds_start is configured
+        if self.config.has_stop_codon and self.config.cds_start is not None:
+            _, effective_end = resolve_cds_boundaries(
+                len(seed_sequence), self.config.cds_start, self.config.cds_end, has_stop_codon=True
+            )
+            for p in range(max(0, effective_end - 3), effective_end):
+                if p < len(seed_mask):
+                    seed_mask[p] = True
 
         # 1. Initialize and evaluate population
         pop = self._init_population(seed_sequence, seed_mask)
@@ -135,6 +187,8 @@ class EvolutionEngine:
         history = {"gen": [], "mean_cnn": [], "mean_sim": [], "ru_cnn": [], "ru_sim": []}
         best_overall = None
         best_score = -1.0
+        best_sim_score = -1.0
+        best_composite_score = -float("inf")
 
         prev_ru_cnn = prev_ru_sim = None 
         no_growth = 0
@@ -155,21 +209,27 @@ class EvolutionEngine:
                 p1, s1 = parents[i], sal_maps[i]
                 p2, s2 = (parents[i+1], sal_maps[i+1]) if i+1 < self.config.pop_size else (self.toolbox.clone(p1), s1)
 
-                # Perform crossover
-                if random.random() < self.config.xai_guided_p:
-                    c1, c2 = self.crossover(self.toolbox.clone(p1), self.toolbox.clone(p2), s1, s2)
+                if self.is_rna_syn:
+                    # In RNA synonymous mode, apply in-frame crossover and synonymous mutator directly
+                    c1, c2 = self.crossover(self.toolbox.clone(p1), self.toolbox.clone(p2))
+                    c1 = self.mutator(c1, self.config.alphabet)
+                    c2 = self.mutator(c2, self.config.alphabet)
                 else:
-                    std_cx = StandardTwoPointCrossover(align_mode=self.config.align_mode)
-                    c1, c2 = std_cx(self.toolbox.clone(p1), self.toolbox.clone(p2))
+                    # Perform crossover
+                    if random.random() < self.config.xai_guided_p:
+                        c1, c2 = self.crossover(self.toolbox.clone(p1), self.toolbox.clone(p2), s1, s2)
+                    else:
+                        std_cx = StandardTwoPointCrossover(align_mode=self.config.align_mode)
+                        c1, c2 = std_cx(self.toolbox.clone(p1), self.toolbox.clone(p2))
 
-                # Perform mutation
-                if random.random() < self.config.xai_guided_p:
-                    c1 = self.mutator(c1, self.config.alphabet, saliency=s1)
-                    c2 = self.mutator(c2, self.config.alphabet, saliency=s2)
-                else:
-                    std_mut = StandardMutator(indpb=self.config.base_mut_prob)
-                    c1 = std_mut(c1, self.config.alphabet)
-                    c2 = std_mut(c2, self.config.alphabet)
+                    # Perform mutation
+                    if random.random() < self.config.xai_guided_p:
+                        c1 = self.mutator(c1, self.config.alphabet, saliency=s1)
+                        c2 = self.mutator(c2, self.config.alphabet, saliency=s2)
+                    else:
+                        std_mut = StandardMutator(indpb=self.config.base_mut_prob)
+                        c1 = std_mut(c1, self.config.alphabet)
+                        c2 = std_mut(c2, self.config.alphabet)
 
                 if hasattr(c1.fitness, "values"): del c1.fitness.values
                 if hasattr(c2.fitness, "values"): del c2.fitness.values
@@ -188,7 +248,7 @@ class EvolutionEngine:
             cnn, sim = fits[:,0], fits[:,1]
             
             mean_cnn, mean_sim = cnn.mean(), sim.mean()
-            ru_cnn, ru_sim = self._select_right_upper_topk(fits, w=0.5)
+            ru_cnn, ru_sim = self._select_right_upper_topk(fits)
             
             history["gen"].append(gen)
             history["mean_cnn"].append(float(mean_cnn))
@@ -199,9 +259,14 @@ class EvolutionEngine:
             print(f"  CNN mean={mean_cnn:.4f} | SIM mean={mean_sim:.4f}")
             print(f"  Top {self.config.top_k} CNN mean={ru_cnn:.4f} | Top {self.config.top_k} SIM mean={ru_sim:.4f}")
 
-            bi = cnn.argmax()
-            if cnn[bi] > best_score:
+            # Select best individual based on weighted composite score
+            w_cnn, w_sim = self.config.normalized_weights
+            composite = w_cnn * cnn + w_sim * sim
+            bi = composite.argmax()
+            if composite[bi] > best_composite_score:
+                best_composite_score = composite[bi]
                 best_score = cnn[bi]
+                best_sim_score = sim[bi]
                 best_overall = "".join(pop[bi])
 
             # Early stopping check
@@ -235,5 +300,6 @@ class EvolutionEngine:
             pareto_front=best_front_strs,
             final_population=final_pop_strs,
             final_fitness=final_fits,
-            final_pop=pop
+            final_pop=pop,
+            best_sim_score=float(best_sim_score) if best_sim_score >= 0 else None
         )

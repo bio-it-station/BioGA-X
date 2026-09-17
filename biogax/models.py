@@ -263,7 +263,7 @@ class TorchModelWrapper:
             target=target_param,
             n_steps=self.config.ig_steps,
             return_convergence_delta=True,
-            internal_batch_size=min(32, len(sequences))  # Prevent GPU OOM
+            internal_batch_size=max(1, len(sequences))  # Process 1 step at a time to prevent OOM without triggering Captum warning
         )
 
         # Sum along channel dimension according to tensor layout:

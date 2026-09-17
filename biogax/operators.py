@@ -1,10 +1,95 @@
 import numpy as np
 import random
+from typing import List, Optional, Tuple, Set
 from deap import creator
 
 def smooth_array(arr, window_size):
     kernel = np.ones(window_size)
     return np.convolve(arr, kernel, mode='valid')
+
+# =============================================================================
+# Genetic Code and Codon Helpers
+# =============================================================================
+CODON_TO_AA = {
+    'ATA': 'I', 'ATC': 'I', 'ATT': 'I', 'ATG': 'M',
+    'ACA': 'T', 'ACC': 'T', 'ACG': 'T', 'ACT': 'T',
+    'AAC': 'N', 'AAT': 'N', 'AAA': 'K', 'AAG': 'K',
+    'AGC': 'S', 'AGT': 'S', 'AGA': 'R', 'AGG': 'R',
+    'CTA': 'L', 'CTC': 'L', 'CTG': 'L', 'CTT': 'L',
+    'CCA': 'P', 'CCC': 'P', 'CCG': 'P', 'CCT': 'P',
+    'CAC': 'H', 'CAT': 'H', 'CAA': 'Q', 'CAG': 'Q',
+    'CGA': 'R', 'CGC': 'R', 'CGG': 'R', 'CGT': 'R',
+    'GTA': 'V', 'GTC': 'V', 'GTG': 'V', 'GTT': 'V',
+    'GCA': 'A', 'GCC': 'A', 'GCG': 'A', 'GCT': 'A',
+    'GAC': 'D', 'GAT': 'D', 'GAA': 'E', 'GAG': 'E',
+    'GGA': 'G', 'GGC': 'G', 'GGG': 'G', 'GGT': 'G',
+    'TCA': 'S', 'TCC': 'S', 'TCG': 'S', 'TCT': 'S',
+    'TTC': 'F', 'TTT': 'F', 'TTA': 'L', 'TTG': 'L',
+    'TAC': 'Y', 'TAT': 'Y', 'TAA': '*', 'TAG': '*',
+    'TGC': 'C', 'TGT': 'C', 'TGA': '*', 'TGG': 'W',
+}
+
+STOP_CODONS_DNA: Set[str] = {'TAA', 'TAG', 'TGA'}
+STOP_CODONS_RNA: Set[str] = {'UAA', 'UAG', 'UGA'}
+STOP_CODONS: Set[str] = STOP_CODONS_DNA | STOP_CODONS_RNA
+
+# Precompute amino acid to codons lookup
+AA_TO_CODONS = {}
+for codon, aa in CODON_TO_AA.items():
+    AA_TO_CODONS.setdefault(aa, []).append(codon)
+
+
+def get_synonymous_codons(codon: str) -> List[str]:
+    """
+    Return a list of synonymous codons for a given triplet codon (excluding itself).
+    Preserves RNA (U) or DNA (T) representation of the input codon.
+    """
+    if len(codon) != 3:
+        return []
+    use_u = 'U' in codon.upper()
+    std_codon = codon.upper().replace('U', 'T')
+    aa = CODON_TO_AA.get(std_codon)
+    if aa is None:
+        return []
+
+    synonyms = [c for c in AA_TO_CODONS.get(aa, []) if c != std_codon]
+    if use_u:
+        synonyms = [c.replace('T', 'U') for c in synonyms]
+    return synonyms
+
+
+def translate_sequence(seq: str, cds_start: int = 0, cds_end: Optional[int] = None) -> str:
+    """
+    Translate a nucleotide sequence (or substring) into an amino acid sequence.
+    """
+    if cds_end is None:
+        cds_end = len(seq)
+    cds = "".join(seq[cds_start:cds_end]).upper().replace('U', 'T')
+    protein = []
+    for i in range(0, len(cds) - len(cds) % 3, 3):
+        codon = cds[i:i+3]
+        protein.append(CODON_TO_AA.get(codon, '?'))
+    return "".join(protein)
+
+
+def resolve_cds_boundaries(seq_len: int, cds_start: Optional[int], cds_end: Optional[int], has_stop_codon: bool) -> Tuple[int, int]:
+    """
+    Helper to resolve and validate (cds_start, cds_end) boundaries.
+    """
+    if cds_start is None:
+        return 0, seq_len
+
+    start = max(0, min(cds_start, seq_len))
+    if cds_end is not None:
+        end = max(start, min(cds_end, seq_len))
+    elif has_stop_codon:
+        end = seq_len
+    else:
+        num_codons = (seq_len - start) // 3
+        end = start + num_codons * 3
+
+    return start, end
+
 
 # =============================================================================
 # Crossover Strategies
@@ -64,6 +149,92 @@ class StandardTwoPointCrossover(BaseCrossover):
         c2 = creator.Individual(c2_seq)
         c2.mask = c2_mask
             
+        return c1, c2
+
+
+class InFrameCrossover(BaseCrossover):
+    """
+    For RNA sequence.
+    In-frame crossover operator protecting reading frames:
+    - 5' UTR: arbitrary cut sites allowed.
+    - CDS region: cut sites and exchanged segments are strictly aligned to codon boundaries (cds_start + 3*k),
+      with segment lengths that are multiples of 3.
+    - 3' UTR: arbitrary cut sites allowed.
+    Avoids introducing frameshift mutations into the coding sequence.
+    """
+    def __init__(self, min_k: int = 3, max_k: int = 9, align_mode: str = "left",
+                 cds_start: Optional[int] = None, cds_end: Optional[int] = None, has_stop_codon: bool = False):
+        self.min_k = min_k
+        self.max_k = max_k
+        self.align_mode = align_mode
+        self.cds_start = cds_start
+        self.cds_end = cds_end
+        self.has_stop_codon = has_stop_codon
+
+    def __call__(self, ind1, ind2, saliency1=None, saliency2=None):
+        L1, L2 = len(ind1), len(ind2)
+        L_min = min(L1, L2)
+        if L_min < self.min_k:
+            return ind1, ind2
+
+        m1 = getattr(ind1, 'mask', [False] * L1)
+        m2 = getattr(ind2, 'mask', [False] * L2)
+
+        # Fallback to standard two-point crossover if cds_start is not specified
+        if self.cds_start is None:
+            fallback = StandardTwoPointCrossover(self.min_k, self.max_k, self.align_mode)
+            return fallback(ind1, ind2, saliency1, saliency2)
+
+        cds_start, cds_end = resolve_cds_boundaries(L_min, self.cds_start, self.cds_end, self.has_stop_codon)
+        effective_cds_end = cds_end - 3 if self.has_stop_codon and (cds_end - cds_start) >= 3 else cds_end
+
+        # Collect candidate segments: (start_idx, seg_len)
+        candidates = []
+
+        # 1. Candidate segments entirely within 5' UTR
+        if cds_start >= self.min_k:
+            for k in range(self.min_k, min(self.max_k, cds_start) + 1):
+                for start in range(0, cds_start - k + 1):
+                    if not any(m1[start:start+k]) and not any(m2[start:start+k]):
+                        candidates.append((start, k))
+
+        # 2. Candidate segments strictly inside CDS on codon boundaries with length multiple of 3
+        cds_len = max(0, effective_cds_end - cds_start)
+        min_codons = max(1, (self.min_k + 2) // 3)
+        max_codons = max(min_codons, self.max_k // 3)
+        
+        for n_codons in range(min_codons, max_codons + 1):
+            seg_len = n_codons * 3
+            if seg_len > cds_len:
+                continue
+            for start in range(cds_start, effective_cds_end - seg_len + 1, 3):
+                if not any(m1[start:start+seg_len]) and not any(m2[start:start+seg_len]):
+                    candidates.append((start, seg_len))
+
+        # 3. Candidate segments entirely within 3' UTR
+        utr3_len = L_min - cds_end
+        if utr3_len >= self.min_k:
+            for k in range(self.min_k, min(self.max_k, utr3_len) + 1):
+                for start in range(cds_end, L_min - k + 1):
+                    if not any(m1[start:start+k]) and not any(m2[start:start+k]):
+                        candidates.append((start, k))
+
+        if not candidates:
+            return ind1, ind2
+
+        idx, seg_len = random.choice(candidates)
+
+        c1_seq = list(ind1[:idx]) + list(ind2[idx:idx+seg_len]) + list(ind1[idx+seg_len:])
+        c1_mask = m1[:idx] + m2[idx:idx+seg_len] + m1[idx+seg_len:]
+
+        c2_seq = list(ind2[:idx]) + list(ind1[idx:idx+seg_len]) + list(ind2[idx+seg_len:])
+        c2_mask = m2[:idx] + m1[idx:idx+seg_len] + m2[idx+seg_len:]
+
+        c1 = creator.Individual(c1_seq)
+        c1.mask = c1_mask
+        c2 = creator.Individual(c2_seq)
+        c2.mask = c2_mask
+
         return c1, c2
 
 
@@ -167,8 +338,89 @@ class StandardMutator(BaseMutator):
         for i in range(len(seq)):
             if not mask[i] and random.random() < self.indpb:
                 choices = [aa for aa in alphabet if aa != seq[i]]
-                seq[i] = random.choice(choices)
+                if choices:
+                    seq[i] = random.choice(choices)
                 
+        ind = creator.Individual(seq)
+        ind.mask = list(mask)
+        return ind
+
+
+class SynonymousMutator(BaseMutator):
+    """
+    Synonymous mutation operator for RNA / coding sequences.
+    
+    - 5' UTR (0 to cds_start) and 3' UTR (cds_end to L): Mutates individual unmasked nucleotides with prob `indpb`.
+    - CDS region (cds_start to cds_end): Iterates over codons (3-mers). Mutates codon to an alternative
+      synonymous codon for the same amino acid, ensuring 100% preservation of translated protein sequence.
+    - Stop codon protection: If has_stop_codon is True, the terminal 3 nucleotides (stop codon) are locked and not mutated.
+      If has_stop_codon is False, mutations never introduce any stop codon.
+    """
+    def __init__(self, indpb: float = 0.05, cds_start: Optional[int] = None, cds_end: Optional[int] = None, has_stop_codon: bool = False):
+        self.indpb = indpb
+        self.cds_start = cds_start
+        self.cds_end = cds_end
+        self.has_stop_codon = has_stop_codon
+
+    def __call__(self, individual, alphabet, saliency=None):
+        seq = list(individual)
+        mask = getattr(individual, 'mask', [False] * len(seq))
+        L = len(seq)
+        if L == 0:
+            ind = creator.Individual(seq)
+            ind.mask = list(mask)
+            return ind
+
+        # Determine nucleotide style (T vs U)
+        use_u = 'U' in seq or 'u' in seq
+        current_alphabet = [b.replace('T', 'U') if use_u and b == 'T' else b for b in alphabet]
+
+        # If cds_start is not defined, fall back to standard mutation across sequence
+        if self.cds_start is None:
+            for i in range(L):
+                if not mask[i] and random.random() < self.indpb:
+                    choices = [b for b in current_alphabet if b != seq[i]]
+                    if choices:
+                        seq[i] = random.choice(choices)
+            ind = creator.Individual(seq)
+            ind.mask = list(mask)
+            return ind
+
+        cds_start, cds_end = resolve_cds_boundaries(L, self.cds_start, self.cds_end, self.has_stop_codon)
+
+        # 1. 5' UTR regular nucleotide mutation
+        for i in range(0, cds_start):
+            if not mask[i] and random.random() < self.indpb:
+                choices = [b for b in current_alphabet if b != seq[i]]
+                if choices:
+                    seq[i] = random.choice(choices)
+
+        # 2. CDS synonymous codon mutation
+        # If has_stop_codon is True, lock the terminal 3 nucleotides (stop codon)
+        effective_cds_end = cds_end - 3 if self.has_stop_codon and (cds_end - cds_start) >= 3 else cds_end
+
+        for pos in range(cds_start, effective_cds_end - (effective_cds_end - cds_start) % 3, 3):
+            # If any base in codon is masked, skip
+            if any(mask[pos:pos+3]):
+                continue
+
+            if random.random() < self.indpb:
+                codon = "".join(seq[pos:pos+3])
+                synonyms = get_synonymous_codons(codon)
+                # When has_stop_codon is False, strictly avoid generating premature stop codons
+                if not self.has_stop_codon:
+                    synonyms = [c for c in synonyms if c.upper() not in STOP_CODONS]
+                if synonyms:
+                    chosen = random.choice(synonyms)
+                    seq[pos:pos+3] = list(chosen)
+
+        # 3. 3' UTR regular nucleotide mutation
+        for i in range(cds_end, L):
+            if not mask[i] and random.random() < self.indpb:
+                choices = [b for b in current_alphabet if b != seq[i]]
+                if choices:
+                    seq[i] = random.choice(choices)
+
         ind = creator.Individual(seq)
         ind.mask = list(mask)
         return ind
@@ -276,4 +528,161 @@ class BackgroundMutations:
         if any(m[i : j+1]): return s, m
         s[i : j+1] = s[i : j+1][::-1]
         m[i : j+1] = m[i : j+1][::-1]
+        return s, m
+
+    # -------------------------------------------------------------------------
+    # RNA-specific synonymous background mutations
+    # -------------------------------------------------------------------------
+    @staticmethod
+    def mutate_synonymous_codons_masked(seq, mask, cds_start, cds_end=None, has_stop_codon=False, min_k=1, max_k=5):
+        """
+        Mutate 1 to k codons in the CDS to synonymous codons, strictly preserving translated protein sequence.
+        """
+        s, m = list(seq), list(mask)
+        L = len(s)
+        start, end = resolve_cds_boundaries(L, cds_start, cds_end, has_stop_codon)
+        effective_end = end - 3 if has_stop_codon and (end - start) >= 3 else end
+        
+        valid_codon_starts = []
+        for pos in range(start, effective_end - (effective_end - start) % 3, 3):
+            if not any(m[pos:pos+3]):
+                codon = "".join(s[pos:pos+3])
+                if get_synonymous_codons(codon):
+                    valid_codon_starts.append(pos)
+                    
+        if not valid_codon_starts:
+            return s, m
+
+        k = min(random.randint(min_k, max_k), len(valid_codon_starts))
+        chosen_positions = random.sample(valid_codon_starts, k=k)
+        for pos in chosen_positions:
+            codon = "".join(s[pos:pos+3])
+            synonyms = get_synonymous_codons(codon)
+            if not has_stop_codon:
+                synonyms = [c for c in synonyms if c.upper() not in STOP_CODONS]
+            if synonyms:
+                chosen = random.choice(synonyms)
+                s[pos:pos+3] = list(chosen)
+        return s, m
+
+    @staticmethod
+    def mutate_utr_substitutions_masked(seq, mask, cds_start, cds_end=None, has_stop_codon=False, alphabet=None, min_k=1, max_k=5):
+        """
+        Mutate 1 to k nucleotides in 5' UTR or 3' UTR without touching CDS.
+        """
+        s, m = list(seq), list(mask)
+        L = len(s)
+        start, end = resolve_cds_boundaries(L, cds_start, cds_end, has_stop_codon)
+        
+        valid_positions = [i for i in range(0, start) if not m[i]] + [i for i in range(end, L) if not m[i]]
+        if not valid_positions or not alphabet:
+            return s, m
+            
+        use_u = 'U' in s or 'u' in s
+        curr_alphabet = [b.replace('T', 'U') if use_u and b == 'T' else b for b in alphabet]
+        
+        k = min(random.randint(min_k, max_k), len(valid_positions))
+        positions = random.sample(valid_positions, k=k)
+        for pos in positions:
+            choices = [b for b in curr_alphabet if b != s[pos]]
+            if choices:
+                s[pos] = random.choice(choices)
+        return s, m
+
+    @staticmethod
+    def shuffle_utr_segment_masked(seq, mask, cds_start, cds_end=None, has_stop_codon=False, min_len=3, max_len=8):
+        """
+        Shuffle a segment confined strictly within 5' UTR or 3' UTR.
+        """
+        s, m = list(seq), list(mask)
+        L = len(s)
+        start, end = resolve_cds_boundaries(L, cds_start, cds_end, has_stop_codon)
+        
+        regions = []
+        if start >= min_len:
+            regions.append((0, start))
+        if L - end >= min_len:
+            regions.append((end, L))
+            
+        if not regions:
+            return s, m
+            
+        reg_start, reg_end = random.choice(regions)
+        reg_len = reg_end - reg_start
+        seg_len = random.randint(min_len, min(max_len, reg_len))
+        i = random.randint(reg_start, reg_end - seg_len)
+        j = i + seg_len - 1
+        
+        if any(m[i:j+1]):
+            return s, m
+            
+        seg = s[i:j+1]
+        m_seg = m[i:j+1]
+        combined = list(zip(seg, m_seg))
+        random.shuffle(combined)
+        seg, m_seg = zip(*combined)
+        s[i:j+1], m[i:j+1] = list(seg), list(m_seg)
+        return s, m
+
+    @staticmethod
+    def reverse_utr_segment_masked(seq, mask, cds_start, cds_end=None, has_stop_codon=False, min_len=3, max_len=8):
+        """
+        Reverse a segment confined strictly within 5' UTR or 3' UTR.
+        """
+        s, m = list(seq), list(mask)
+        L = len(s)
+        start, end = resolve_cds_boundaries(L, cds_start, cds_end, has_stop_codon)
+        
+        regions = []
+        if start >= min_len:
+            regions.append((0, start))
+        if L - end >= min_len:
+            regions.append((end, L))
+            
+        if not regions:
+            return s, m
+            
+        reg_start, reg_end = random.choice(regions)
+        reg_len = reg_end - reg_start
+        seg_len = random.randint(min_len, min(max_len, reg_len))
+        i = random.randint(reg_start, reg_end - seg_len)
+        j = i + seg_len - 1
+        
+        if any(m[i:j+1]):
+            return s, m
+            
+        s[i:j+1] = s[i:j+1][::-1]
+        m[i:j+1] = m[i:j+1][::-1]
+        return s, m
+
+    @staticmethod
+    def mutate_rna_synonymous_population_seed(seq, mask, alphabet, cds_start, cds_end=None, has_stop_codon=False):
+        """
+        Generate a diverse individual for population initialization:
+        - Applies synonymous codon mutations in CDS.
+        - Optionally applies nucleotide substitutions or shuffles in UTRs.
+        - Guarantees 100% preservation of translated amino acids.
+        """
+        s, m = list(seq), list(mask)
+        # Always mutate synonymous codons in CDS
+        s, m = BackgroundMutations.mutate_synonymous_codons_masked(
+            s, m, cds_start=cds_start, cds_end=cds_end, has_stop_codon=has_stop_codon, min_k=1, max_k=5
+        )
+        # Randomly perform UTR modifications if UTR exists
+        start, end = resolve_cds_boundaries(len(s), cds_start, cds_end, has_stop_codon)
+        has_utr = (start > 0) or (len(s) > end)
+        if has_utr and random.random() < 0.7:
+            op = random.choice(["sub", "shuffle", "reverse"])
+            if op == "sub":
+                s, m = BackgroundMutations.mutate_utr_substitutions_masked(
+                    s, m, cds_start=cds_start, cds_end=cds_end, has_stop_codon=has_stop_codon, alphabet=alphabet
+                )
+            elif op == "shuffle":
+                s, m = BackgroundMutations.shuffle_utr_segment_masked(
+                    s, m, cds_start=cds_start, cds_end=cds_end, has_stop_codon=has_stop_codon
+                )
+            else:
+                s, m = BackgroundMutations.reverse_utr_segment_masked(
+                    s, m, cds_start=cds_start, cds_end=cds_end, has_stop_codon=has_stop_codon
+                )
         return s, m
