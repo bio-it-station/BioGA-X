@@ -1,14 +1,10 @@
----
-orphan: true
----
-
 # biogax.BaseCrossover
 
-Abstract Base Class for all crossover operators in BioGA-X.
+<div class="signature-box">
+<b>class biogax.BaseCrossover</b>(<i>ABC</i>)
+</div>
 
-```python
-from biogax.operators import BaseCrossover
-```
+Abstract Base Class for all crossover operators in BioGA-X.
 
 ---
 

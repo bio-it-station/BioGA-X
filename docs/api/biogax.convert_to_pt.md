@@ -1,30 +1,12 @@
----
-orphan: true
----
-
 # biogax.convert_to_pt
+
+<div class="signature-box">
+<b>biogax.convert_to_pt</b>(<i>input_path</i>, <i>output_path='converted_model.pt'</i>, <i>config=None</i>, <i>input_shape=None</i>, <i>dtype=torch.float32</i>, <i>is_token_input=None</i>, <i>vocab_size=None</i>)
+</div>
 
 Utility to convert pre-trained deep learning models from various formats (`.pth`, `.pt`, `.h5`, TensorFlow SavedModel, or `.onnx`) into a self-contained, architecture-independent TorchScript (`.pt`) file.
 
-```python
-from biogax import convert_to_pt
-```
-
 ---
-
-## Signature
-
-```python
-convert_to_pt(
-    input_path: str,
-    output_path: str = "converted_model.pt",
-    config: object = None,
-    input_shape: tuple = None,
-    dtype: torch.dtype = torch.float32,
-    is_token_input: bool = None,
-    vocab_size: int = None,
-) -> str
-```
 
 ## Parameters
 

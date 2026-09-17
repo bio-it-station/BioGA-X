@@ -1,27 +1,12 @@
----
-orphan: true
----
-
 # biogax.resolve_cds_boundaries
+
+<div class="signature-box">
+<b>biogax.resolve_cds_boundaries</b>(<i>seq_len: int</i>, <i>cds_start: Optional[int]</i>, <i>cds_end: Optional[int]</i>, <i>has_stop_codon: bool</i>) &rarr; Tuple[int, int]
+</div>
 
 Helper function to resolve and validate `(cds_start, cds_end)` index boundaries based on sequence length, user configuration, and stop codon presence.
 
-```python
-from biogax.operators import resolve_cds_boundaries
-```
-
 ---
-
-## Signature
-
-```python
-resolve_cds_boundaries(
-    seq_len: int,
-    cds_start: Optional[int],
-    cds_end: Optional[int],
-    has_stop_codon: bool
-) -> Tuple[int, int]
-```
 
 ## Details
 - If `cds_start` is `None`, returns `(0, seq_len)`.

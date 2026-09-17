@@ -1,22 +1,12 @@
----
-orphan: true
----
-
 # biogax.get_synonymous_codons
+
+<div class="signature-box">
+<b>biogax.get_synonymous_codons</b>(<i>codon: str</i>) &rarr; List[str]
+</div>
 
 Returns a list of synonymous alternative codons for a given triplet codon (excluding the input codon itself).
 
-```python
-from biogax import get_synonymous_codons
-```
-
 ---
-
-## Signature
-
-```python
-get_synonymous_codons(codon: str) -> List[str]
-```
 
 ## Details
 - Automatically handles and preserves RNA (`U`) or DNA (`T`) representation.

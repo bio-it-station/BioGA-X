@@ -37,3 +37,39 @@ table.docutils td {
     padding: 9px 12px !important;
     line-height: 1.55;
 }
+
+/* ==========================================================================
+   scVelo / Sphinx RTD Native Signature Box
+   ========================================================================== */
+.signature-box,
+dl.py > dt,
+.sig.sig-object.py {
+    background-color: #e7f2fa !important;
+    border-top: 3px solid #2980b9 !important;
+    color: #2980b9 !important;
+    padding: 8px 12px !important;
+    font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", Courier, monospace !important;
+    font-size: 13.5px !important;
+    line-height: 1.6 !important;
+    margin: 18px 0 14px 0 !important;
+    border-radius: 1px !important;
+    display: block !important;
+    word-wrap: break-word !important;
+    overflow-x: auto !important;
+}
+
+.signature-box b,
+.signature-box strong,
+.sig-name,
+dl.py dt .sig-name {
+    font-weight: 700 !important;
+    color: #111111 !important;
+}
+
+.signature-box i,
+.signature-box em,
+.sig-param,
+dl.py dt .sig-param {
+    font-style: italic !important;
+    color: #2980b9 !important;
+}

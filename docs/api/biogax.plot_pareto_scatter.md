@@ -1,37 +1,10 @@
----
-orphan: true
----
-
 # biogax.plot_pareto_scatter
 
+<div class="signature-box">
+<b>biogax.plot_pareto_scatter</b>(<i>target</i>, <i>config=None</i>, <i>top_k=None</i>, <i>w=None</i>, <i>title=None</i>, <i>xlabel='Similarity (Needleman–Wunsch)'</i>, <i>ylabel='Model score (Target probability)'</i>, <i>pop_color='#2b5c8f'</i>, <i>topk_color='#e76f51'</i>, <i>ax=None</i>, <i>figsize=(7.0, 6.0)</i>, <i>dpi=300</i>, <i>save_path=None</i>, <i>show=False</i>) &rarr; Tuple[Figure, Axes]
+</div>
+
 Plots the Pareto front distribution for the final population, highlighting the Top-K right-upper non-dominated individuals based on the multi-objective weighted score.
-
-```python
-from biogax import plot_pareto_scatter
-```
-
----
-
-## Signature
-
-```python
-plot_pareto_scatter(
-    target: Union[EvolutionResult, List, np.ndarray],
-    config: Optional[BioGAXConfig] = None,
-    top_k: Optional[int] = None,
-    w: Optional[float] = None,
-    title: Optional[str] = None,
-    xlabel: str = "Similarity (Needleman–Wunsch)",
-    ylabel: str = "Model score (Target probability)",
-    pop_color: str = "#2b5c8f",
-    topk_color: str = "#e76f51",
-    ax: Optional[matplotlib.axes.Axes] = None,
-    figsize: Tuple[float, float] = (7.0, 6.0),
-    dpi: int = 300,
-    save_path: Optional[str] = None,
-    show: bool = False
-) -> Tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]
-```
 
 ---
 

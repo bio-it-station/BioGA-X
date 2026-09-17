@@ -1,26 +1,12 @@
----
-orphan: true
----
-
 # biogax.translate_sequence
+
+<div class="signature-box">
+<b>biogax.translate_sequence</b>(<i>seq: str</i>, <i>cds_start: int = 0</i>, <i>cds_end: Optional[int] = None</i>) &rarr; str
+</div>
 
 Translates a nucleotide sequence (DNA or RNA) from `cds_start` to `cds_end` into an amino acid sequence using the standard genetic code.
 
-```python
-from biogax import translate_sequence
-```
-
 ---
-
-## Signature
-
-```python
-translate_sequence(
-    seq: str,
-    cds_start: int = 0,
-    cds_end: Optional[int] = None
-) -> str
-```
 
 ## Parameters
 - **`seq`**: Nucleotide sequence string.

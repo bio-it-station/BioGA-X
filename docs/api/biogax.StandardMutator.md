@@ -1,14 +1,10 @@
----
-orphan: true
----
-
 # biogax.StandardMutator
 
-Standard uniform point mutation operator. Applies random substitutions to unmasked positions at a uniform mutation probability `indpb`.
+<div class="signature-box">
+<b>biogax.StandardMutator</b>(<i>indpb=0.05</i>)
+</div>
 
-```python
-from biogax import StandardMutator
-```
+Standard uniform point mutation operator. Applies random substitutions to unmasked positions at a uniform mutation probability `indpb`.
 
 ---
 

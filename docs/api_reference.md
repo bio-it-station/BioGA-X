@@ -1,5 +1,32 @@
 # API Reference
 
+```{toctree}
+:hidden:
+
+api/biogax.BioGAXConfig
+api/biogax.SequenceType
+api/biogax.convert_to_pt
+api/biogax.TorchModelWrapper
+api/biogax.BaseModelWrapper
+api/biogax.XAIGuidedCrossover
+api/biogax.InFrameCrossover
+api/biogax.StandardTwoPointCrossover
+api/biogax.BaseCrossover
+api/biogax.XAIGuidedMutator
+api/biogax.SynonymousMutator
+api/biogax.StandardMutator
+api/biogax.BackgroundMutations
+api/biogax.BaseMutator
+api/biogax.get_synonymous_codons
+api/biogax.translate_sequence
+api/biogax.resolve_cds_boundaries
+api/biogax.EvolutionEngine
+api/biogax.EvolutionResult
+api/biogax.plot_sequence_logo
+api/biogax.plot_evolution_history
+api/biogax.plot_pareto_scatter
+```
+
 This page provides an overview of all modules, classes, and functions in the **BioGA-X** framework. Click on any component to view its dedicated documentation page.
 
 ---

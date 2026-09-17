@@ -1,14 +1,10 @@
----
-orphan: true
----
-
 # biogax.EvolutionEngine
 
-The core genetic algorithm engine executing population initialization, multi-objective NSGA-II selection, XAI-guided or RNA synonymous variation, and convergence-based early stopping.
+<div class="signature-box">
+<b>biogax.EvolutionEngine</b>(<i>config</i>, <i>model</i>, <i>crossover_strategy=None</i>, <i>mutation_strategy=None</i>)
+</div>
 
-```python
-from biogax import EvolutionEngine
-```
+The core genetic algorithm engine executing population initialization, multi-objective NSGA-II selection, XAI-guided or RNA synonymous variation, and convergence-based early stopping.
 
 ---
 

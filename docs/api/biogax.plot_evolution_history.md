@@ -1,32 +1,10 @@
----
-orphan: true
----
-
 # biogax.plot_evolution_history
 
+<div class="signature-box">
+<b>biogax.plot_evolution_history</b>(<i>history</i>, <i>config=None</i>, <i>top_k=None</i>, <i>title=None</i>, <i>ax=None</i>, <i>figsize=(8.0, 4.5)</i>, <i>dpi=300</i>, <i>save_path=None</i>, <i>show=False</i>) &rarr; Tuple[Figure, Axes]
+</div>
+
 Plots the generation-by-generation evolution convergence trajectory for Top-K individuals across generations on a dual-axis plot (Model Score vs. Sequence Similarity).
-
-```python
-from biogax import plot_evolution_history
-```
-
----
-
-## Signature
-
-```python
-plot_evolution_history(
-    history: Union[EvolutionResult, pd.DataFrame],
-    config: Optional[BioGAXConfig] = None,
-    top_k: Optional[int] = None,
-    title: Optional[str] = None,
-    ax: Optional[matplotlib.axes.Axes] = None,
-    figsize: Tuple[float, float] = (8.0, 4.5),
-    dpi: int = 300,
-    save_path: Optional[str] = None,
-    show: bool = False
-) -> Tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]
-```
 
 ---
 

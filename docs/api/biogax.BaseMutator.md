@@ -1,14 +1,10 @@
----
-orphan: true
----
-
 # biogax.BaseMutator
 
-Abstract Base Class for all mutation operators in BioGA-X.
+<div class="signature-box">
+<b>class biogax.BaseMutator</b>(<i>ABC</i>)
+</div>
 
-```python
-from biogax.operators import BaseMutator
-```
+Abstract Base Class for all mutation operators in BioGA-X.
 
 ---
 

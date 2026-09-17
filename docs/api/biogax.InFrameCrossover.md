@@ -1,14 +1,10 @@
----
-orphan: true
----
-
 # biogax.InFrameCrossover
 
-Specialized crossover operator for RNA sequences containing an open reading frame (CDS). Protects the biological reading frame and strictly avoids frameshift mutations.
+<div class="signature-box">
+<b>biogax.InFrameCrossover</b>(<i>min_k=3</i>, <i>max_k=9</i>, <i>align_mode='left'</i>, <i>cds_start=None</i>, <i>cds_end=None</i>, <i>has_stop_codon=False</i>)
+</div>
 
-```python
-from biogax import InFrameCrossover
-```
+Specialized crossover operator for RNA sequences containing an open reading frame (CDS). Protects the biological reading frame and strictly avoids frameshift mutations.
 
 ---
 
@@ -40,7 +36,6 @@ from biogax import InFrameCrossover
 
 ```python
 from biogax import InFrameCrossover
-from deap import creator
 
 cx = InFrameCrossover(cds_start=12, cds_end=42, has_stop_codon=True)
 child1, child2 = cx(parent1, parent2)

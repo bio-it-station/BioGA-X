@@ -1,40 +1,10 @@
----
-orphan: true
----
-
 # biogax.plot_sequence_logo
 
+<div class="signature-box">
+<b>biogax.plot_sequence_logo</b>(<i>target</i>, <i>ref_seq</i>, <i>config=None</i>, <i>top_k=None</i>, <i>alphabet=None</i>, <i>align_mode=None</i>, <i>max_len=None</i>, <i>window=None</i>, <i>match_colors=['#E0E0E0', '#808080', '#006400']</i>, <i>mismatch_colors=['#E0E0E0', '#FFB6C1', '#B22222']</i>, <i>title=None</i>, <i>ax=None</i>, <i>figsize=None</i>, <i>dpi=300</i>, <i>show_colorbar=True</i>, <i>save_path=None</i>, <i>show=False</i>) &rarr; Tuple[Figure, Axes]
+</div>
+
 Generates a publication-quality Sequence Logo visualization with reference axis alignment. Supports DNA, RNA, and Protein sequences with customizable gradients (Match vs. Mutant) and region-of-interest (ROI) zooming.
-
-```python
-from biogax import plot_sequence_logo
-```
-
----
-
-## Signature
-
-```python
-plot_sequence_logo(
-    target: Union[EvolutionResult, List[str]],
-    ref_seq: str,
-    config: Optional[BioGAXConfig] = None,
-    top_k: Optional[int] = None,
-    alphabet: Optional[List[str]] = None,
-    align_mode: Optional[str] = None,
-    max_len: Optional[int] = None,
-    window: Optional[Tuple[int, int]] = None,
-    match_colors: List[str] = ["#E0E0E0", "#808080", "#006400"],
-    mismatch_colors: List[str] = ["#E0E0E0", "#FFB6C1", "#B22222"],
-    title: Optional[str] = None,
-    ax: Optional[matplotlib.axes.Axes] = None,
-    figsize: Optional[Tuple[float, float]] = None,
-    dpi: int = 300,
-    show_colorbar: bool = True,
-    save_path: Optional[str] = None,
-    show: bool = False
-) -> Tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]
-```
 
 ---
 

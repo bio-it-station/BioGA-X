@@ -1,14 +1,10 @@
----
-orphan: true
----
-
 # biogax.BackgroundMutations
 
-Static helper class providing background genetic operators for population seeding, exploratory noise, and RNA synonymous variants.
+<div class="signature-box">
+<b>class biogax.BackgroundMutations</b>
+</div>
 
-```python
-from biogax import BackgroundMutations
-```
+Static helper class providing background genetic operators for population seeding, exploratory noise, and RNA synonymous variants.
 
 ---
 

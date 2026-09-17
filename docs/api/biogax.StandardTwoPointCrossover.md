@@ -1,14 +1,10 @@
----
-orphan: true
----
-
 # biogax.StandardTwoPointCrossover
 
-Classical uniform two-point genetic crossover operator without XAI attribution weighting.
+<div class="signature-box">
+<b>biogax.StandardTwoPointCrossover</b>(<i>min_k=3</i>, <i>max_k=9</i>, <i>align_mode='left'</i>)
+</div>
 
-```python
-from biogax import StandardTwoPointCrossover
-```
+Classical uniform two-point genetic crossover operator without XAI attribution weighting.
 
 ---
 
@@ -16,6 +12,8 @@ from biogax import StandardTwoPointCrossover
 
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
+| `min_k` | `int` | `3` | Minimum length of exchanged segment. |
+| `max_k` | `int` | `9` | Maximum length of exchanged segment. |
 | `align_mode` | `str` | `"left"` | Alignment padding direction (`"left"` or `"right"`). |
 
 ---

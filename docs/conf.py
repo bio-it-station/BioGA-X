@@ -22,3 +22,9 @@ html_static_path = ['_static']
 html_css_files = [
     'custom.css',
 ]
+
+html_theme_options = {
+    'collapse_navigation': True,
+    'includehidden': False,
+    'navigation_depth': 2,
+}

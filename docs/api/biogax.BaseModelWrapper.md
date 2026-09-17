@@ -1,14 +1,10 @@
----
-orphan: true
----
-
 # biogax.BaseModelWrapper
 
-Abstract Base Class defining the required interface for custom deep learning model wrappers in BioGA-X.
+<div class="signature-box">
+<b>class biogax.BaseModelWrapper</b>(<i>ABC</i>)
+</div>
 
-```python
-from biogax.models import BaseModelWrapper
-```
+Abstract Base Class defining the required interface for custom deep learning model wrappers in BioGA-X.
 
 ---
 

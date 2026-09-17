@@ -1,14 +1,10 @@
----
-orphan: true
----
-
 # biogax.BioGAXConfig
 
-`biogax.BioGAXConfig` is the central configuration dataclass managing all genetic algorithm hyperparameters, sequence specifications, multi-objective weights, RNA/CDS constraints, XAI settings, and hardware execution options.
+<div class="signature-box">
+<b>biogax.BioGAXConfig</b>(<i>seq_type=SequenceType.PROTEIN</i>, <i>max_seq_len=100</i>, <i>target_class=1</i>, <i>num_classes=2</i>, <i>pop_size=100</i>, <i>n_gen=100</i>, <i>base_mut_prob=0.05</i>, <i>align_mode='left'</i>, <i>allow_indels=False</i>, <i>top_k=20</i>, <i>growth_threshold=0.001</i>, <i>no_growth_limit=3</i>, <i>cnn_weight=0.5</i>, <i>sim_weight=0.5</i>, <i>cds_start=None</i>, <i>cds_end=None</i>, <i>has_stop_codon=False</i>, <i>is_synonymous=True</i>, <i>ig_steps=30</i>, <i>xai_guided_p=0.5</i>, <i>device='cuda'</i>)
+</div>
 
-```python
-from biogax import BioGAXConfig
-```
+Central configuration dataclass managing all genetic algorithm hyperparameters, sequence specifications, multi-objective weights, RNA/CDS constraints, XAI settings, and hardware execution options.
 
 ---
 

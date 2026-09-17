@@ -1,14 +1,10 @@
----
-orphan: true
----
-
 # biogax.SequenceType
 
-Enum defining supported biological sequence categories.
+<div class="signature-box">
+<b>class biogax.SequenceType</b>(<i>str</i>, <i>Enum</i>)
+</div>
 
-```python
-from biogax import SequenceType
-```
+Enum defining supported biological sequence categories.
 
 ---
 

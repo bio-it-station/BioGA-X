@@ -1,14 +1,10 @@
----
-orphan: true
----
-
 # biogax.EvolutionResult
 
-Container dataclass storing directed evolution results, best evolved sequences, and generation-by-generation trajectory metrics.
+<div class="signature-box">
+<b>@dataclass class biogax.EvolutionResult</b>(<i>best_sequence</i>, <i>best_score</i>, <i>history_df</i>, <i>pareto_front</i>, <i>final_population</i>, <i>final_fitness=None</i>, <i>final_pop=None</i>, <i>best_sim_score=None</i>)
+</div>
 
-```python
-from biogax import EvolutionResult
-```
+Container dataclass storing directed evolution results, best evolved sequences, and generation-by-generation trajectory metrics.
 
 ---
 

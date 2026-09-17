@@ -1,14 +1,10 @@
----
-orphan: true
----
-
 # biogax.XAIGuidedCrossover
 
-Default crossover operator for standard DNA, RNA, and Protein sequences. Employs Integrated Gradients attribution peaks to protect key functional motifs while recombining non-critical sequence regions.
+<div class="signature-box">
+<b>biogax.XAIGuidedCrossover</b>(<i>min_k=3</i>, <i>max_k=9</i>, <i>align_mode='left'</i>)
+</div>
 
-```python
-from biogax import XAIGuidedCrossover
-```
+Default crossover operator for standard DNA, RNA, and Protein sequences. Employs Integrated Gradients attribution peaks to protect key functional motifs while recombining non-critical sequence regions.
 
 ---
 
