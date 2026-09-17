@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.TorchModelWrapper
 
 PyTorch model adapter that encapsulates one-hot encoding, batch inference, and residue-level XAI feature attribution via Captum Integrated Gradients.

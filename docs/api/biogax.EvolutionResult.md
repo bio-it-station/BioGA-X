@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.EvolutionResult
 
 Container dataclass storing directed evolution results, best evolved sequences, and generation-by-generation trajectory metrics.

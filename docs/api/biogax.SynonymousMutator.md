@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.SynonymousMutator
 
 Specialized mutation operator tailored for RNA sequences with coding regions (CDS). Enforces strictly synonymous codon substitutions within the CDS to preserve the translated protein sequence.

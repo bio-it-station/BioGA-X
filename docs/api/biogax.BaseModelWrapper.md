@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.BaseModelWrapper
 
 Abstract Base Class defining the required interface for custom deep learning model wrappers in BioGA-X.

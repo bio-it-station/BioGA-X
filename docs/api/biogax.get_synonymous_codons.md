@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.get_synonymous_codons
 
 Returns a list of synonymous alternative codons for a given triplet codon (excluding the input codon itself).

@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.resolve_cds_boundaries
 
 Helper function to resolve and validate `(cds_start, cds_end)` index boundaries based on sequence length, user configuration, and stop codon presence.

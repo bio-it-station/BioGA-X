@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.plot_pareto_scatter
 
 Plots the Pareto front distribution for the final population, highlighting the Top-K right-upper non-dominated individuals based on the multi-objective weighted score.

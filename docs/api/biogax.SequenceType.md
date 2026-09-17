@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.SequenceType
 
 Enum defining supported biological sequence categories.

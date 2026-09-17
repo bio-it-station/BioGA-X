@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.EvolutionEngine
 
 The core genetic algorithm engine executing population initialization, multi-objective NSGA-II selection, XAI-guided or RNA synonymous variation, and convergence-based early stopping.

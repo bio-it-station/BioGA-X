@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.translate_sequence
 
 Translates a nucleotide sequence (DNA or RNA) from `cds_start` to `cds_end` into an amino acid sequence using the standard genetic code.

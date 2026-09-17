@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.StandardTwoPointCrossover
 
 Classical uniform two-point genetic crossover operator without XAI attribution weighting.

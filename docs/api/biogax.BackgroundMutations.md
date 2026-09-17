@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.BackgroundMutations
 
 Static helper class providing background genetic operators for population seeding, exploratory noise, and RNA synonymous variants.

@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.BaseMutator
 
 Abstract Base Class for all mutation operators in BioGA-X.

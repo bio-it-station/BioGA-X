@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.plot_sequence_logo
 
 Generates a publication-quality Sequence Logo visualization with reference axis alignment. Supports DNA, RNA, and Protein sequences with customizable gradients (Match vs. Mutant) and region-of-interest (ROI) zooming.

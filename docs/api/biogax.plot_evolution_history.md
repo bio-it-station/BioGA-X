@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.plot_evolution_history
 
 Plots the generation-by-generation evolution convergence trajectory for Top-K individuals across generations on a dual-axis plot (Model Score vs. Sequence Similarity).

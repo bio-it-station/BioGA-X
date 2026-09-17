@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.BaseCrossover
 
 Abstract Base Class for all crossover operators in BioGA-X.

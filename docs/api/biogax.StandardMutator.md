@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.StandardMutator
 
 Standard uniform point mutation operator. Applies random substitutions to unmasked positions at a uniform mutation probability `indpb`.

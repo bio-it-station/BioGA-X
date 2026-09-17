@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.XAIGuidedMutator
 
 XAI-guided mutation operator. Inverts Integrated Gradients attribution scores into position-specific mutation probabilities to concentrate variation on low-importance positions while preserving functional hotspots.

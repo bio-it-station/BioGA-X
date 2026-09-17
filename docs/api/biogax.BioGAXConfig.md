@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.BioGAXConfig
 
 `biogax.BioGAXConfig` is the central configuration dataclass managing all genetic algorithm hyperparameters, sequence specifications, multi-objective weights, RNA/CDS constraints, XAI settings, and hardware execution options.

@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # biogax.convert_to_pt
 
 Utility to convert pre-trained deep learning models from various formats (`.pth`, `.pt`, `.h5`, TensorFlow SavedModel, or `.onnx`) into a self-contained, architecture-independent TorchScript (`.pt`) file.
