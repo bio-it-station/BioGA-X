@@ -1,7 +1,7 @@
-BioGA-X - Explainable AI-Guided Genetic Algorithm for Biological Sequence Optimization
+BioGA-X: A Multi-objective Genetic Algorithm via Explainable AI for Biological Sequence Optimization
 ======================================================================================
 
-.. image:: _static/BioGA-X_workflow.png
+.. image:: _static/BioGA-X_abstract.png
    :alt: BioGA-X Workflow
    :align: center
    :width: 100%
@@ -22,29 +22,8 @@ If you include or rely on BioGA-X when publishing research, please adhere to the
 
 .. code-block:: bibtex
 
-    @article{biogax2026,
-        title = {BioGA-X: Explainable AI-Guided Genetic Algorithm for Biological Sequence Optimization},
-        author = {BioGA-X Team},
-        journal = {bioRxiv},
-        year = {2026},
-        url = {https://github.com/brent88310070/BioGA-X}
+    @article{
+    comming soon
     }
 
-Support
-^^^^^^^
-Found a bug or would like to see a feature implemented? Feel free to submit an
-`issue <https://github.com/brent88310070/BioGA-X/issues>`_. Have a question or would like to start a new discussion? Head over to `GitHub discussions <https://github.com/brent88310070/BioGA-X/discussions>`_. Your help to improve BioGA-X is highly appreciated.
 
-.. toctree::
-   :maxdepth: 2
-   :caption: User Guide:
-
-   about
-   quickstart
-   api_reference
-
-.. toctree::
-   :maxdepth: 2
-   :caption: Tutorials:
-
-   tutorials

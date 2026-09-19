@@ -8,8 +8,5 @@ This section provides comprehensive, hands-on tutorials showcasing how to use Bi
 
 ## Planned Tutorials
 
-- **DNA Regulatory Sequence Optimization**: Guided evolution of promoter/enhancer sequences using CNN/Transformer models to maximize transcriptional activity.
-- **Protein Sequence Engineering**: Optimizing binding affinity and stability using pre-trained deep learning predictors guided by attribution scores.
-- **Pareto Multi-Objective Analysis**: Analyzing trade-offs between fitness maximization and sequence conservation with NSGA-II.
-- **Custom Model & Objective Integration**: Building custom PyTorch model wrappers and integrating domain-specific constraint metrics.
-
+- **DNA Sequence Optimization**: Detailed tutorials coming soon
+- **RNA Sequence Optimization**: Detailed tutorials coming soon

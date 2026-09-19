@@ -3,7 +3,7 @@
 </p>
 
 ---------------------------------------
-# BioGA-X: Explainable AI-Guided Genetic Algorithm for Biological Sequence Optimization
+# BioGA-X: A Multi-objective Genetic Algorithm via Explainable AI for Biological Sequence Optimization
 BioGA-X is a genetic algorithm framework tailored for **DNA and protein sequence engineering**. It leverages deep learning and explainable AI to efficiently optimize biological sequence.  
 * XAI-Guided Operators: Uses **Integrated Gradients (IG)** to identify key residues, guiding mutations and crossovers to accelerate optimization.  
 * Fitness Evaluation: Integrates any **Neural Network** as a fitness function to predict biological activity.  
