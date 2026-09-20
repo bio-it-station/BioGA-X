@@ -4,7 +4,7 @@ BioGA-X: A multi-objective genetic algorithm via explainable AI for biological s
 .. image:: _static/BioGA-X_abstract.png
    :alt: BioGA-X Workflow
    :align: center
-   :width: 60%
+   :width: 100%
 
 **BioGA-X** is a Python framework tailored for directed evolution and in silico optimization of biological sequences (DNA, RNA, and protein). By synergizing deep learning fitness predictors with Explainable AI (XAI) and Multi-Objective Genetic Algorithms (NSGA-II), BioGA-X accelerates functional sequence design while preserving biological viability and evolutionary integrity.
 

@@ -73,3 +73,95 @@ dl.py dt .sig-param {
     font-style: italic !important;
     color: #2980b9 !important;
 }
+
+/* ==========================================================================
+   Workflow Steps Responsive Cards
+   ========================================================================== */
+.workflow-steps {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 24px 0 28px 0;
+}
+
+.workflow-card {
+    flex: 1;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-top: 3px solid #2980b9;
+    border-radius: 6px;
+    padding: 14px 16px;
+    text-align: center;
+    text-decoration: none !important;
+    color: inherit !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+a.workflow-card:hover,
+a.workflow-card:focus {
+    text-decoration: none !important;
+    color: inherit !important;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(41, 128, 185, 0.18);
+    border-color: #2980b9;
+}
+
+.workflow-card .step-num {
+    font-size: 0.82em;
+    font-weight: 700;
+    color: #2980b9;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.workflow-card .step-title {
+    font-size: 1.02em;
+    font-weight: 600;
+    color: #1e293b;
+    margin-bottom: 8px;
+}
+
+.workflow-card .step-class {
+    font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85em;
+    background: #e7f2fa;
+    color: #2980b9;
+    padding: 2px 8px;
+    border-radius: 4px;
+    display: inline-block;
+}
+
+.workflow-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3em;
+    color: #94a3b8;
+    font-weight: bold;
+    user-select: none;
+}
+
+@media (max-width: 768px) {
+    .workflow-steps {
+        flex-direction: column;
+        gap: 8px;
+    }
+    .workflow-card {
+        width: 100%;
+        box-sizing: border-box;
+    }
+    .workflow-arrow::before {
+        content: "↓";
+    }
+    .workflow-arrow span {
+        display: none;
+    }
+}

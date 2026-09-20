@@ -24,12 +24,29 @@ pip install torch captum deap biopython pandas numpy matplotlib
 
 A complete directed evolution workflow with BioGA-X involves three straightforward steps:
 
-```
-┌────────────────────────┐     ┌────────────────────────┐     ┌────────────────────────┐
-│  1. Configure Engine   │ ──> │   2. Wrap DL Model     │ ──> │   3. Run Evolution     │
-│   (BioGAXConfig)       │     │  (TorchModelWrapper)   │     │   (EvolutionEngine)    │
-└────────────────────────┘     └────────────────────────┘     └────────────────────────┘
-```
+<div class="workflow-steps">
+  <a href="#step-1-configure-evolution-parameters" class="workflow-card">
+    <div class="step-num">Step 1</div>
+    <div class="step-title">Configure Engine</div>
+    <div class="step-class">BioGAXConfig</div>
+  </a>
+
+  <div class="workflow-arrow"><span>→</span></div>
+
+  <a href="#step-2-wrap-your-deep-learning-model" class="workflow-card">
+    <div class="step-num">Step 2</div>
+    <div class="step-title">Wrap DL Model</div>
+    <div class="step-class">TorchModelWrapper</div>
+  </a>
+
+  <div class="workflow-arrow"><span>→</span></div>
+
+  <a href="#step-3-run-directed-evolution" class="workflow-card">
+    <div class="step-num">Step 3</div>
+    <div class="step-title">Run Evolution</div>
+    <div class="step-class">EvolutionEngine</div>
+  </a>
+</div>
 
 ---
 
@@ -118,7 +135,7 @@ print(f"Best Evolved Sequence  : {result.best_sequence}")
 
 ---
 
-### Step 4: Visualize Evolution Trajectory and Population
+### Step 4: (Optional) Visualize Evolution Trajectory and Population
 
 BioGA-X provides built-in visualization tools to inspect optimization dynamics, sequence conservation, and multi-objective Pareto trade-offs:
 
