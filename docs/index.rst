@@ -40,8 +40,7 @@ Found a bug or would like to see a feature implemented? Feel free to submit an
    api_reference
 
 .. toctree::
-   :maxdepth: 1
+   :maxdepth: 2
    :caption: Tutorials:
 
    tutorials
-   rna_optimization
