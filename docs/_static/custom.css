@@ -165,3 +165,252 @@ a.workflow-card:focus {
         display: none;
     }
 }
+
+
+/* ==========================================================================
+   Tutorial Overview Grid & Cards (tutorials.md)
+   ========================================================================== */
+.tutorials-container {
+    margin: 24px 0 32px 0;
+}
+
+.tutorial-card {
+    display: block;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 24px;
+    margin-bottom: 24px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.04);
+}
+
+.tutorial-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(41, 128, 185, 0.15);
+    border-color: #2980b9;
+}
+
+.tutorial-card.featured {
+    border-left: 4px solid #2980b9;
+}
+
+.tutorial-card.upcoming {
+    border-left: 4px solid #94a3b8;
+    background: #fcfdfd;
+    opacity: 0.9;
+}
+
+.tutorial-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.tutorial-card-title {
+    font-size: 1.25em;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 0;
+    line-height: 1.35;
+}
+
+.tutorial-card:hover .tutorial-card-title {
+    color: #2980b9;
+}
+
+.tutorial-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+.tutorial-badge {
+    font-size: 0.76em;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+}
+
+.tutorial-badge.blue {
+    background: #e7f2fa;
+    color: #2980b9;
+}
+
+.tutorial-badge.green {
+    background: #eafaf1;
+    color: #27ae60;
+}
+
+.tutorial-badge.purple {
+    background: #f4ecf7;
+    color: #8e44ad;
+}
+
+.tutorial-badge.gray {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.tutorial-card-desc {
+    font-size: 0.95em;
+    color: #475569;
+    line-height: 1.6;
+    margin-bottom: 18px;
+}
+
+.tutorial-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid #f1f5f9;
+    padding-top: 14px;
+}
+
+.tutorial-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #2980b9;
+    font-size: 0.9em;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 5px;
+    transition: background 0.15s ease;
+}
+
+.tutorial-action-btn:hover {
+    background: #1f6391;
+}
+
+/* ==========================================================================
+   Jupyter Notebook Simulator Styling (rna_optimization.md)
+   ========================================================================== */
+.nb-topbar {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin: 20px 0 28px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.nb-meta-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.85em;
+    color: #475569;
+}
+
+.nb-meta-item strong {
+    color: #1e293b;
+}
+
+.nb-download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #0f172a;
+    font-size: 0.85em;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 5px;
+    transition: background 0.15s ease;
+}
+
+.nb-download-btn:hover {
+    background: #2980b9;
+}
+
+.nb-cell {
+    margin-bottom: 24px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+}
+
+.nb-cell-header {
+    background: #f8fafc;
+    border-bottom: 1px solid #edf2f7;
+    padding: 6px 14px;
+    font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82em;
+    color: #64748b;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.nb-prompt-in {
+    color: #2980b9;
+    font-weight: 700;
+}
+
+.nb-prompt-out {
+    color: #c0392b;
+    font-weight: 700;
+}
+
+.nb-output-container {
+    border-top: 1px solid #edf2f7;
+    background: #fafbfc;
+}
+
+.nb-output-header {
+    padding: 6px 14px;
+    font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82em;
+    color: #64748b;
+    background: #f1f5f9;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+}
+
+.nb-output-log {
+    background: #0f172a;
+    color: #e2e8f0;
+    font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85em;
+    line-height: 1.5;
+    padding: 12px 16px;
+    max-height: 320px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+}
+
+.nb-output-log.compact {
+    max-height: 140px;
+}
+
+.nb-output-image-box {
+    padding: 18px;
+    text-align: center;
+    background: #ffffff;
+}
+
+.nb-output-image-box img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+.nb-caption {
+    margin-top: 10px;
+    font-size: 0.88em;
+    color: #64748b;
+    font-style: italic;
+}

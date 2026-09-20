@@ -32,7 +32,7 @@ Found a bug or would like to see a feature implemented? Feel free to submit an
 `issue <https://github.com/brent88310070/BioGA-X/issues>`_. Have a question or would like to start a new discussion? Head over to `GitHub discussions <https://github.com/brent88310070/BioGA-X/discussions>`_. Your help to improve BioGA-X is highly appreciated.
 
 .. toctree::
-   :maxdepth: 2
+   :maxdepth: 1
    :caption: User Guide:
 
    about
@@ -40,7 +40,8 @@ Found a bug or would like to see a feature implemented? Feel free to submit an
    api_reference
 
 .. toctree::
-   :maxdepth: 2
+   :maxdepth: 1
    :caption: Tutorials:
 
    tutorials
+   rna_optimization
