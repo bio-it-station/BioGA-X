@@ -33,7 +33,7 @@ A complete, step-by-step guided notebook on engineering mRNA sequences. Learn ho
 </div>
 <div class="tutorial-card-footer">
 <span style="font-size: 0.85em; color: #64748b;">Includes full executable code cells, runtime logs, and high-resolution output figures.</span>
-<a href="rna_optimization.html" target="_blank" class="tutorial-action-btn">Launch Tutorial in New Tab ↗</a>
+<a href="rna_optimization.html" target="_blank" class="tutorial-action-btn" style="color: #ffffff !important; text-decoration: none !important;">Launch Tutorial in New Tab ↗</a>
 </div>
 </div>
 
