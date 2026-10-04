@@ -72,6 +72,8 @@ config = BioGAXConfig(
 )
 ```
 
+> **Motif Attraction & Protection (Optional):** You can also configure `target_motif="GAATATTC"`, `motif_threshold=0.8`, and `protect_motif=True` to dynamically attract and lock desired functional motifs using biochemical substitution matrix guidance.
+>
 > **Note on Multi-Objective Weights:** `cnn_weight` and `sim_weight` control the balance between maximizing deep learning model predictions and preserving sequence homology (Needleman–Wunsch similarity). BioGA-X automatically normalizes these weights (`config.normalized_weights`) to guide Top-K elite selection and determine the overall best individual.
 
 ---

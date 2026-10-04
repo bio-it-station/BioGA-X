@@ -13,7 +13,8 @@ from .operators import (
     StandardTwoPointCrossover, StandardMutator,
     XAIGuidedCrossover, XAIGuidedMutator,
     InFrameCrossover, SynonymousMutator,
-    BackgroundMutations, resolve_cds_boundaries
+    BackgroundMutations, resolve_cds_boundaries,
+    BiochemicalMotifAttractor
 )
 
 
@@ -68,6 +69,17 @@ class EvolutionEngine:
             self.crossover = crossover_strategy or XAIGuidedCrossover(align_mode=config.align_mode)
             self.mutator = mutation_strategy or XAIGuidedMutator(base_prob=config.base_mut_prob)
         
+        # Setup motif attractor and protection operator if configured
+        if config.target_motif:
+            self.motif_attractor = BiochemicalMotifAttractor(
+                target_motif=config.target_motif,
+                seq_type=config.seq_type.value if hasattr(config.seq_type, 'value') else str(config.seq_type),
+                threshold=config.motif_threshold,
+                protect_motif=config.protect_motif,
+            )
+        else:
+            self.motif_attractor = None
+
         self.toolbox = base.Toolbox()
         self._setup_deap()
 
@@ -93,6 +105,8 @@ class EvolutionEngine:
                 )
                 ind = creator.Individual(seq_list)
                 ind.mask = mask_list
+                if self.motif_attractor is not None:
+                    ind = self.motif_attractor.scan_and_protect(ind)
                 return ind
         else:
             if allow_indels:
@@ -117,6 +131,8 @@ class EvolutionEngine:
                 
                 ind = creator.Individual(seq_list)
                 ind.mask = mask_list
+                if self.motif_attractor is not None:
+                    ind = self.motif_attractor.scan_and_protect(ind)
                 return ind
 
         self.toolbox.register("individual", init_individual_generator)
@@ -150,8 +166,10 @@ class EvolutionEngine:
             sim_score = self._needleman_wunsch_similarity(seq, ref_seq)
             ind.fitness.values = (float(cnn_score), float(sim_score))
 
-    def _select_right_upper_topk(self, fits: np.ndarray, w: Optional[float] = None) -> Tuple[float, float]:
-        # If w is not specified, default to the normalized CNN weight from config
+    def _select_right_upper_topk(
+        self, fits: np.ndarray, w: Optional[float] = None
+    ) -> Tuple[float, float, float, float]:
+        """Select Top-K right-upper individuals and return (cnn_mean, sim_mean, cnn_std, sim_std)."""
         if w is None:
             w = self.config.normalized_weights[0]
         unique_fits = np.unique(fits, axis=0)
@@ -159,7 +177,8 @@ class EvolutionEngine:
         score = w * cnn + (1.0 - w) * sim
         k = min(self.config.top_k, len(unique_fits))
         topk_idx = np.argsort(score)[-k:]
-        return np.mean(cnn[topk_idx]), np.mean(sim[topk_idx])
+        topk_cnn, topk_sim = cnn[topk_idx], sim[topk_idx]
+        return float(topk_cnn.mean()), float(topk_sim.mean()), float(topk_cnn.std()), float(topk_sim.std())
 
     def evolve(self, seed_sequence: str, seed_mask: List[bool] = None) -> EvolutionResult:
         """Execute the complete NSGA-II evolution workflow."""
@@ -167,6 +186,10 @@ class EvolutionEngine:
             seed_mask = [False] * len(seed_sequence)
         else:
             seed_mask = list(seed_mask)
+
+        # Automatically protect target motif in seed sequence if configured
+        if self.motif_attractor is not None and self.config.protect_motif:
+            seed_mask = self.motif_attractor.scan_and_protect_mask(seed_sequence, seed_mask)
 
         # Automatically protect the stop codon if has_stop_codon is True and cds_start is configured
         if self.config.has_stop_codon and self.config.cds_start is not None:
@@ -184,11 +207,47 @@ class EvolutionEngine:
         # 2. Initial NSGA-II selection
         pop[:] = tools.selNSGA2(pop, self.config.pop_size)
 
-        history = {"gen": [], "mean_cnn": [], "mean_sim": [], "ru_cnn": [], "ru_sim": []}
-        best_overall = None
-        best_score = -1.0
-        best_sim_score = -1.0
-        best_composite_score = -float("inf")
+        # Statistics and recording for Gen 0 (Initial Population)
+        fits = np.array([x.fitness.values for x in pop], float)
+        cnn, sim = fits[:, 0], fits[:, 1]
+
+        mean_cnn, std_cnn = float(cnn.mean()), float(cnn.std())
+        mean_sim, std_sim = float(sim.mean()), float(sim.std())
+        ru_cnn, ru_sim, ru_cnn_std, ru_sim_std = self._select_right_upper_topk(fits)
+
+        # Initialize evolution trajectory metrics (population & Top-K)
+        history = {
+            "gen": [0],
+            "mean_cnn": [mean_cnn], "std_cnn": [std_cnn],
+            "mean_sim": [mean_sim], "std_sim": [std_sim],
+            "ru_cnn": [ru_cnn], "ru_cnn_std": [ru_cnn_std],
+            "ru_sim": [ru_sim], "ru_sim_std": [ru_sim_std]
+        }
+
+        print("===== Gen 0 (Init Pop) =====")
+        print(f"  CNN mean={mean_cnn:.4f}±{std_cnn:.4f} | SIM mean={mean_sim:.4f}±{std_sim:.4f}")
+        print(f"  Top {self.config.top_k} CNN mean={ru_cnn:.4f}±{ru_cnn_std:.4f} | Top {self.config.top_k} SIM mean={ru_sim:.4f}±{ru_sim_std:.4f}")
+
+        if self.config.target_motif:
+            target_m = self.config.target_motif
+            ind_counts = ["".join(x).count(target_m) for x in pop]
+            motif_present = sum(1 for c in ind_counts if c > 0)
+            motif_rate = motif_present / len(pop)
+            motif_avg_count = float(np.mean(ind_counts))
+            motif_std_count = float(np.std(ind_counts))
+            history["motif_rate"] = [motif_rate]
+            history["motif_avg_count"] = [motif_avg_count]
+            history["motif_std_count"] = [motif_std_count]
+            print(f"  Motif '{target_m}' rate: {motif_present}/{len(pop)} ({motif_rate*100:.1f}%) | Avg count: {motif_avg_count:.2f}±{motif_std_count:.2f}")
+
+        # Select best initial individual based on weighted composite score
+        w_cnn, w_sim = self.config.normalized_weights
+        composite = w_cnn * cnn + w_sim * sim
+        bi = composite.argmax()
+        best_composite_score = composite[bi]
+        best_score = cnn[bi]
+        best_sim_score = sim[bi]
+        best_overall = "".join(pop[bi])
 
         prev_ru_cnn = prev_ru_sim = None 
         no_growth = 0
@@ -231,6 +290,10 @@ class EvolutionEngine:
                         c1 = std_mut(c1, self.config.alphabet)
                         c2 = std_mut(c2, self.config.alphabet)
 
+                if self.motif_attractor is not None:
+                    c1 = self.motif_attractor(c1)
+                    c2 = self.motif_attractor(c2)
+
                 if hasattr(c1.fitness, "values"): del c1.fitness.values
                 if hasattr(c2.fitness, "values"): del c2.fitness.values
                 children += [c1, c2]
@@ -243,21 +306,38 @@ class EvolutionEngine:
             # Combine parents and offspring, select next generation via NSGA-II
             pop[:] = tools.selNSGA2(pop + children, self.config.pop_size)
 
-            # Statistics and recording
+            # Statistics and recording (Population and Top-K metrics)
             fits = np.array([x.fitness.values for x in pop], float)
-            cnn, sim = fits[:,0], fits[:,1]
-            
-            mean_cnn, mean_sim = cnn.mean(), sim.mean()
-            ru_cnn, ru_sim = self._select_right_upper_topk(fits)
-            
+            cnn, sim = fits[:, 0], fits[:, 1]
+
+            mean_cnn, std_cnn = float(cnn.mean()), float(cnn.std())
+            mean_sim, std_sim = float(sim.mean()), float(sim.std())
+            ru_cnn, ru_sim, ru_cnn_std, ru_sim_std = self._select_right_upper_topk(fits)
+
             history["gen"].append(gen)
-            history["mean_cnn"].append(float(mean_cnn))
-            history["mean_sim"].append(float(mean_sim))
-            history["ru_cnn"].append(float(ru_cnn))
-            history["ru_sim"].append(float(ru_sim))
-            
-            print(f"  CNN mean={mean_cnn:.4f} | SIM mean={mean_sim:.4f}")
-            print(f"  Top {self.config.top_k} CNN mean={ru_cnn:.4f} | Top {self.config.top_k} SIM mean={ru_sim:.4f}")
+            history["mean_cnn"].append(mean_cnn)
+            history["std_cnn"].append(std_cnn)
+            history["mean_sim"].append(mean_sim)
+            history["std_sim"].append(std_sim)
+            history["ru_cnn"].append(ru_cnn)
+            history["ru_cnn_std"].append(ru_cnn_std)
+            history["ru_sim"].append(ru_sim)
+            history["ru_sim_std"].append(ru_sim_std)
+
+            print(f"  CNN mean={mean_cnn:.4f}±{std_cnn:.4f} | SIM mean={mean_sim:.4f}±{std_sim:.4f}")
+            print(f"  Top {self.config.top_k} CNN mean={ru_cnn:.4f}±{ru_cnn_std:.4f} | Top {self.config.top_k} SIM mean={ru_sim:.4f}±{ru_sim_std:.4f}")
+
+            if self.config.target_motif:
+                target_m = self.config.target_motif
+                ind_counts = ["".join(x).count(target_m) for x in pop]
+                motif_present = sum(1 for c in ind_counts if c > 0)
+                motif_rate = motif_present / len(pop)
+                motif_avg_count = float(np.mean(ind_counts))
+                motif_std_count = float(np.std(ind_counts))
+                history.setdefault("motif_rate", []).append(motif_rate)
+                history.setdefault("motif_avg_count", []).append(motif_avg_count)
+                history.setdefault("motif_std_count", []).append(motif_std_count)
+                print(f"  Motif '{target_m}' rate: {motif_present}/{len(pop)} ({motif_rate*100:.1f}%) | Avg count: {motif_avg_count:.2f}±{motif_std_count:.2f}")
 
             # Select best individual based on weighted composite score
             w_cnn, w_sim = self.config.normalized_weights

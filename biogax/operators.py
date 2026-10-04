@@ -686,3 +686,146 @@ class BackgroundMutations:
                     s, m, cds_start=cds_start, cds_end=cds_end, has_stop_codon=has_stop_codon
                 )
         return s, m
+
+
+# =============================================================================
+# Biochemical Motif Attractor and Protection
+# =============================================================================
+class BiochemicalMotifAttractor:
+    """
+    Biochemical motif attractor and protection operator.
+    
+    1. Motif Protection:
+       Identifies exact occurrences of target_motif in the sequence. If protect_motif is True,
+       marks the motif region as masked (mask[idx:idx+k] = True) so that crossovers and mutators
+       will not alter or disrupt it.
+       
+    2. Biochemical Substitution Matrix Similarity:
+       - DNA/RNA: Evaluated using Transition vs Transversion weights via Bio.Align.substitution_matrices TRANS.
+       - PROTEIN: Evaluated using physicochemical properties via BLOSUM62.
+       - Evaluates candidate sliding windows across the sequence that are not already masked.
+       
+    3. Instant Attraction Trigger:
+       If a candidate window's biochemical similarity exceeds threshold, the window is instantly
+       mutated to the target motif, and if protect_motif is True, locked in place.
+    """
+    def __init__(self, target_motif: str, seq_type: str = "DNA", threshold: float = 0.8, protect_motif: bool = True):
+        self.target_motif = target_motif.strip().upper()
+        self.seq_type = str(seq_type).upper()
+        self.threshold = threshold
+        self.protect_motif = protect_motif
+        self.k = len(self.target_motif)
+        
+        from Bio.Align import substitution_matrices
+        if "PROTEIN" in self.seq_type:
+            self.matrix = substitution_matrices.load("BLOSUM62")
+            self.alphabet = list("ACDEFGHIKLMNPQRSTVWY")
+        else:
+            self.matrix = substitution_matrices.load("TRANS")
+            self.alphabet = list("ACGT")
+            if "RNA" in self.seq_type:
+                self.target_motif = self.target_motif.replace('T', 'U')
+
+    def calc_similarity(self, window_seq: str) -> float:
+        """
+        Calculate normalized biochemical similarity (0.0 to 1.0) between window_seq and target_motif.
+        """
+        if len(window_seq) != self.k or self.k == 0:
+            return 0.0
+            
+        if "PROTEIN" in self.seq_type:
+            total_sim = 0.0
+            for a, b in zip(window_seq, self.target_motif):
+                max_s = self.matrix[b, b]
+                min_s = min(self.matrix[x, b] for x in self.alphabet)
+                curr_s = self.matrix[a, b] if (a, b) in self.matrix else min_s
+                range_s = max_s - min_s
+                total_sim += (curr_s - min_s) / range_s if range_s > 0 else 0.0
+            return total_sim / self.k
+        else:
+            # DNA / RNA using TRANS matrix (A, T, C, G)
+            total_score = 0.0
+            for a, b in zip(window_seq, self.target_motif):
+                base_a = a.replace('U', 'T')
+                base_b = b.replace('U', 'T')
+                if (base_a, base_b) in self.matrix:
+                    score = self.matrix[base_a, base_b]
+                else:
+                    score = 0.0
+                total_score += score
+            # In TRANS: match score is 5.0, transversion is 0.0
+            return total_score / (self.k * 5.0)
+
+    def scan_and_protect_mask(self, seq_str: str, mask: List[bool]) -> List[bool]:
+        """
+        Scan sequence for exact matches of target_motif and protect them in mask.
+        """
+        m = list(mask)
+        L = len(seq_str)
+        if self.k == 0 or L < self.k or not self.protect_motif:
+            return m
+            
+        target = self.target_motif
+        start = 0
+        while True:
+            idx = seq_str.find(target, start)
+            if idx == -1:
+                break
+            for p in range(idx, idx + self.k):
+                if p < len(m):
+                    m[p] = True
+            start = idx + self.k
+        return m
+
+    def scan_and_protect(self, individual):
+        """
+        Scan an individual for target_motif and mark mask as protected.
+        """
+        seq = list(individual)
+        mask = list(getattr(individual, 'mask', [False] * len(seq)))
+        seq_str = "".join(seq)
+        new_mask = self.scan_and_protect_mask(seq_str, mask)
+        ind = creator.Individual(seq)
+        ind.mask = new_mask
+        return ind
+
+    def __call__(self, individual):
+        """
+        Apply motif attractor and protection on individual.
+        """
+        seq = list(individual)
+        mask = list(getattr(individual, 'mask', [False] * len(seq)))
+        L = len(seq)
+        if L < self.k or self.k == 0:
+            ind = creator.Individual(seq)
+            ind.mask = mask
+            return ind
+
+        # 1. First, protect any already exact motifs in the sequence
+        seq_str = "".join(seq)
+        mask = self.scan_and_protect_mask(seq_str, mask)
+
+        # 2. Slide window across sequence to find the best candidate window that does not overlap with protected mask
+        best_sim = -1.0
+        best_idx = -1
+        
+        for i in range(L - self.k + 1):
+            if any(mask[i : i + self.k]):
+                continue
+                
+            w = "".join(seq[i : i + self.k])
+            sim = self.calc_similarity(w)
+            if sim > best_sim:
+                best_sim = sim
+                best_idx = i
+
+        # 3. If best candidate reaches or exceeds threshold, trigger instant motif formation
+        if best_sim >= self.threshold and best_idx != -1:
+            seq[best_idx : best_idx + self.k] = list(self.target_motif)
+            if self.protect_motif:
+                for p in range(best_idx, best_idx + self.k):
+                    mask[p] = True
+
+        ind = creator.Individual(seq)
+        ind.mask = mask
+        return ind

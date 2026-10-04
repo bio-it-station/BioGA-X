@@ -1,10 +1,10 @@
 # biogax.BioGAXConfig
 
 <div class="signature-box">
-<b>biogax.BioGAXConfig</b>(<i>seq_type=SequenceType.PROTEIN</i>, <i>max_seq_len=100</i>, <i>target_class=1</i>, <i>num_classes=2</i>, <i>pop_size=100</i>, <i>n_gen=100</i>, <i>base_mut_prob=0.05</i>, <i>align_mode='left'</i>, <i>allow_indels=False</i>, <i>top_k=20</i>, <i>growth_threshold=0.001</i>, <i>no_growth_limit=3</i>, <i>cnn_weight=0.5</i>, <i>sim_weight=0.5</i>, <i>cds_start=None</i>, <i>cds_end=None</i>, <i>has_stop_codon=False</i>, <i>is_synonymous=True</i>, <i>ig_steps=30</i>, <i>xai_guided_p=0.5</i>, <i>device='cuda'</i>)
+<b>biogax.BioGAXConfig</b>(<i>seq_type=SequenceType.PROTEIN</i>, <i>max_seq_len=100</i>, <i>target_class=1</i>, <i>num_classes=2</i>, <i>pop_size=100</i>, <i>n_gen=100</i>, <i>base_mut_prob=0.05</i>, <i>align_mode='left'</i>, <i>allow_indels=False</i>, <i>top_k=20</i>, <i>growth_threshold=0.001</i>, <i>no_growth_limit=3</i>, <i>cnn_weight=0.5</i>, <i>sim_weight=0.5</i>, <i>cds_start=None</i>, <i>cds_end=None</i>, <i>has_stop_codon=False</i>, <i>is_synonymous=True</i>, <i>target_motif=None</i>, <i>motif_threshold=0.8</i>, <i>protect_motif=True</i>, <i>ig_steps=30</i>, <i>xai_guided_p=0.5</i>, <i>device='cuda'</i>)
 </div>
 
-Central configuration dataclass managing all genetic algorithm hyperparameters, sequence specifications, multi-objective weights, RNA/CDS constraints, XAI settings, and hardware execution options.
+Central configuration dataclass managing all genetic algorithm hyperparameters, sequence specifications, multi-objective weights, RNA/CDS constraints, motif attraction and protection settings, XAI guidance parameters, and hardware execution options.
 
 ---
 
@@ -30,9 +30,21 @@ Central configuration dataclass managing all genetic algorithm hyperparameters, 
 | `cds_end` | `Optional[int]` | `None` | Exclusive end position of the CDS. If `None`, dynamically calculated based on sequence length and `has_stop_codon`. |
 | `has_stop_codon` | `bool` | `False` | Whether the sequence/CDS terminates with a stop codon. If `True`, the terminal 3 nucleotides are automatically protected. |
 | `is_synonymous` | `bool` | `True` | Whether to strictly enforce synonymous codon mutations in the CDS when `seq_type == SequenceType.RNA` and `cds_start` is specified. |
+| `target_motif` | `Optional[str]` | `None` | Target motif sequence to attract and protect (e.g. `'GAATATTC'` or `'RGD'`). Validated and normalized in `__post_init__`. |
+| `motif_threshold` | `float` | `0.8` | Biochemical similarity threshold ($0.0 \sim 1.0$) to trigger instant motif formation during evolution. |
+| `protect_motif` | `bool` | `True` | Whether to lock and shield formed motif instances from crossover and mutation via boolean masking. |
 | `ig_steps` | `int` | `30` | Number of Riemann integral approximation steps for Captum Integrated Gradients (IG). |
 | `xai_guided_p` | `float` | `0.5` | Probability of applying XAI-guided operators vs. standard genetic operators. |
 | `device` | `str` | `"cuda"` | Hardware compute device (`"cuda"` or `"cpu"`). |
+
+---
+
+## Validation & Normalization (`__post_init__`)
+
+When `target_motif` is defined:
+1. Strips leading/trailing whitespace and converts to uppercase.
+2. Automatically converts `'T'` to `'U'` for RNA sequences, or `'U'` to `'T'` for DNA sequences.
+3. Validates motif characters against the modality alphabet; raises `ValueError` if invalid residues are present.
 
 ---
 
@@ -47,23 +59,24 @@ Central configuration dataclass managing all genetic algorithm hyperparameters, 
 
 ## Examples
 
-### Standard Protein Optimization
+### 1. DNA Promoter Optimization with Motif Attraction & Protection
 ```python
 from biogax import BioGAXConfig, SequenceType
 
 config = BioGAXConfig(
-    seq_type=SequenceType.PROTEIN,
-    max_seq_len=150,
+    seq_type=SequenceType.DNA,
+    max_seq_len=1500,
     pop_size=100,
-    n_gen=80,
-    cnn_weight=0.7,
-    sim_weight=0.3,
+    n_gen=30,
+    base_mut_prob=0.01,
+    target_motif="GAATATTC",  # Transcription factor binding motif
+    motif_threshold=0.8,      # Biochemical similarity trigger threshold
+    protect_motif=True,       # Shield motif from mutation once formed
     device="cuda"
 )
-print("Normalized weights:", config.normalized_weights)  # (0.7, 0.3)
 ```
 
-### RNA Synonymous Evolution Configuration
+### 2. RNA Synonymous Evolution Configuration
 ```python
 from biogax import BioGAXConfig, SequenceType
 
@@ -78,4 +91,20 @@ config = BioGAXConfig(
     sim_weight=0.4,
     device="cuda"
 )
+```
+
+### 3. Protein Optimization
+```python
+from biogax import BioGAXConfig, SequenceType
+
+config = BioGAXConfig(
+    seq_type=SequenceType.PROTEIN,
+    max_seq_len=150,
+    pop_size=100,
+    n_gen=80,
+    cnn_weight=0.7,
+    sim_weight=0.3,
+    device="cuda"
+)
+print("Normalized weights:", config.normalized_weights)  # (0.7, 0.3)
 ```

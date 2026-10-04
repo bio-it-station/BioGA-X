@@ -25,7 +25,7 @@ When engineering mRNA sequences for therapeutic or synthetic biology application
 2. **Strict Open Reading Frame (ORF) Preservation in CDS (100 ~ 120 nt)**:
    The coding sequence must produce the exact target polypeptide sequence without introducing premature stop codons or frameshifts. BioGA-X enforces this through:
    - **`SynonymousMutator`**: Restricts substitutions strictly to synonymous codons yielding identical amino acids.
-   - **`InFrameCrossover`**: Constrains genetic recombination cut points strictly to codon triplets ($100 + 3k$), preserving the downstream reading frame.
+   - **`InFrameCrossover`**: Constrains genetic recombination cut points strictly to codon triplets (100 + 3k), preserving the downstream reading frame.
 
 ---
 

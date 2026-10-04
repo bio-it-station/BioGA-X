@@ -5,10 +5,11 @@ and generated sequence populations.
 """
 
 import warnings
-from typing import List, Optional, Tuple, Union
+from typing import List, Optional, Sequence, Tuple, Union
 
 import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
+import matplotlib.ticker as mtick
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 import numpy as np
 import pandas as pd
@@ -252,42 +253,80 @@ def plot_sequence_logo(
 def plot_evolution_history(
     history: Union[EvolutionResult, pd.DataFrame],
     config: Optional[BioGAXConfig] = None,
-    top_k: Optional[int] = None,
+    mode: str = "top_k",
     title: Optional[str] = None,
     ax: Optional[plt.Axes] = None,
     figsize: Tuple[float, float] = (8.0, 4.5),
     dpi: int = 300,
+    show_variation: bool = True,
+    variation_alpha: float = 0.18,
+    cnn_std: Optional[Union[str, Sequence[float], np.ndarray, float]] = None,
+    sim_std: Optional[Union[str, Sequence[float], np.ndarray, float]] = None,
+    variation_scale: float = 1.0,
+    show_legend: Optional[bool] = None,
     save_path: Optional[str] = None,
-    show: bool = False
+    show: bool = False,
+    **kwargs
 ) -> Tuple[plt.Figure, plt.Axes]:
     """
-    Plot GA generation-wise evolution convergence trajectory for Top-K individuals.
-    Plots Top-K Target Score on the primary (left) axis and Top-K Sequence Similarity
-    on the secondary (right) axis.
+    Plot GA generation-wise evolution convergence trajectory with optional shaded variation bands.
+
+    Supports plotting Top-K individuals, the entire population, or both side-by-side.
+    Plots Target Score on the primary (left) axis and Sequence Similarity on the secondary (right) axis.
 
     Args:
         history (Union[EvolutionResult, pd.DataFrame]): EvolutionResult object or history DataFrame.
-        config (BioGAXConfig, optional): Configuration object to retrieve top_k.
-        top_k (int, optional): The Top-K threshold to annotate and label.
+        config (BioGAXConfig, optional): Configuration object to retrieve default top_k.
+        mode (str): Plotting target mode. Options:
+            - "top_k": Convergence trajectory for Top-K individuals (default).
+            - "population" (or "all"): Convergence trajectory for the entire population mean.
+            - "both": Plot both Top-K and Population mean curves on the same axes.
         title (str, optional): Custom plot title.
         ax (matplotlib.axes.Axes, optional): Matplotlib axes to render on.
         figsize (Tuple[float, float]): Canvas size (width, height).
         dpi (int): Image resolution.
+        show_variation (bool): Whether to render shaded variation bands around curves (default: True).
+        variation_alpha (float): Transparency for shaded variation bands (default: 0.18).
+        cnn_std (Union[str, Sequence[float], np.ndarray, float], optional):
+            Explicit standard deviation/variation for the model score curve.
+        sim_std (Union[str, Sequence[float], np.ndarray, float], optional):
+            Explicit standard deviation/variation for the sequence similarity curve.
+        variation_scale (float): Multiplier applied to the variation magnitude (default: 1.0).
+        show_legend (bool, optional): Whether to display a consolidated legend. Defaults to True in "both" mode.
         save_path (str, optional): Filepath to save the plot.
         show (bool): Whether to immediately display the figure via plt.show().
+        **kwargs: Legacy argument compatibility (e.g. top_k).
 
     Returns:
         Tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: (fig, ax1)
     """
     if isinstance(history, EvolutionResult):
-        df = history.history_df
+        df = history.history_df.copy()
     elif isinstance(history, pd.DataFrame):
-        df = history
+        df = history.copy()
     else:
         raise ValueError("`history` must be an EvolutionResult object or pd.DataFrame.")
 
-    # Determine Top-K value for annotation
-    k = top_k or (config.top_k if config is not None and hasattr(config, "top_k") else 20)
+    plot_mode = mode.lower().strip()
+    if plot_mode == "motif":
+        return plot_motif_trajectory(
+            history=history,
+            config=config,
+            title=title,
+            ax=ax,
+            figsize=figsize,
+            dpi=dpi,
+            save_path=save_path,
+            show=show,
+            **kwargs
+        )
+    if plot_mode not in ("top_k", "population", "all", "mean", "both"):
+        warnings.warn(f"Unknown mode '{mode}', defaulting to 'top_k'.")
+        plot_mode = "top_k"
+
+    # Resolve Top-K string for labeling (auto-inferred from config, fallback to kwargs or 'K')
+    raw_k = kwargs.get("top_k") or (config.top_k if config is not None and hasattr(config, "top_k") else None)
+    k_tag = f"Top-{raw_k}" if raw_k is not None else "Top-K"
 
     if ax is None:
         fig, ax1 = plt.subplots(figsize=figsize, dpi=dpi)
@@ -295,29 +334,220 @@ def plot_evolution_history(
         ax1 = ax
         fig = ax1.figure
 
-    gens = df["gen"] if "gen" in df.columns else range(len(df))
+    # Determine generations
+    has_gen = "gen" in df.columns
+    is_multi_run = has_gen and df["gen"].duplicated().any()
 
-    # Primary axis (Left): Target Score (using Top-K ru_cnn, fallback to mean_cnn)
-    color_cnn = "#2b5c8f"
-    score_col = "ru_cnn" if "ru_cnn" in df.columns else "mean_cnn"
-    ax1.plot(gens, df[score_col], label=f"Top-{k} model score", color=color_cnn, linewidth=2.2)
+    # Pre-extract data and auto-std for all potential columns
+    def _get_series_and_std(col_name: str):
+        if col_name not in df.columns:
+            return None, None
+        if is_multi_run:
+            grouped = df.groupby("gen", sort=True)
+            vals = grouped[col_name].mean().to_numpy()
+            std = grouped[col_name].std().fillna(0.0).to_numpy()
+            return vals, std
+        else:
+            return df[col_name].to_numpy(dtype=float), None
+
+    if is_multi_run:
+        gens = df.groupby("gen", sort=True).mean().index.to_numpy()
+    else:
+        gens = df["gen"].to_numpy() if has_gen else np.arange(len(df))
+
+    # Helper function to resolve variation (std / spread / custom values)
+    def _resolve_var(
+        explicit_var: Optional[Union[str, Sequence[float], np.ndarray, float]],
+        auto_std: Optional[np.ndarray],
+        current_col: str,
+        fallback_col: Optional[str] = None
+    ) -> Optional[np.ndarray]:
+        if explicit_var is not None:
+            if isinstance(explicit_var, str):
+                if explicit_var in df.columns:
+                    return df[explicit_var].to_numpy(dtype=float) * variation_scale
+                warnings.warn(f"Variation column '{explicit_var}' not found in DataFrame.")
+                return None
+            elif isinstance(explicit_var, (int, float)):
+                return np.full(len(gens), float(explicit_var)) * variation_scale
+            else:
+                arr = np.asarray(explicit_var, dtype=float)
+                if len(arr) == len(gens):
+                    return arr * variation_scale
+                warnings.warn("Length of provided variation array does not match generations.")
+                return None
+
+        if auto_std is not None:
+            return auto_std * variation_scale
+
+        candidate_cols = [
+            f"{current_col}_std",
+            f"{current_col}_err",
+            f"{current_col}_sem",
+            f"std_{current_col}",
+            "std_cnn" if "cnn" in current_col else "std_sim",
+            "ru_cnn_std" if "cnn" in current_col else "ru_sim_std",
+            "score_std" if "cnn" in current_col else "sim_std",
+            "mean_cnn_std" if "cnn" in current_col else "mean_sim_std"
+        ]
+        for col_name in candidate_cols:
+            if col_name in df.columns:
+                return df[col_name].to_numpy(dtype=float) * variation_scale
+
+        if fallback_col is not None and fallback_col in df.columns and fallback_col != current_col:
+            spread = np.abs(df[current_col].to_numpy(dtype=float) - df[fallback_col].to_numpy(dtype=float))
+            return spread * variation_scale
+
+        return None
+
+    def _safe_bounds(vals: np.ndarray, var: np.ndarray, clip_prob: bool = True):
+        lower = vals - var
+        upper = vals + var
+        if clip_prob and np.all((vals >= 0.0) & (vals <= 1.0)):
+            lower = np.clip(lower, 0.0, 1.0)
+            upper = np.clip(upper, 0.0, 1.0)
+        return lower, upper
+
+    # Prepare secondary axis
+    has_sim = any(c in df.columns for c in ("ru_sim", "mean_sim"))
+    ax2 = ax1.twinx() if has_sim else None
+
+    # Color palette
+    color_topk_cnn, color_pop_cnn = "#2b5c8f", "#6baed6"
+    color_topk_sim, color_pop_sim = "#27a770", "#74c476"
+
+    # --- Mode: "both" ---
+    if plot_mode == "both":
+        # Left axis (CNN Score)
+        if "ru_cnn" in df.columns:
+            topk_vals, auto_topk_std = _get_series_and_std("ru_cnn")
+            ax1.plot(gens, topk_vals, label=f"{k_tag} score", color=color_topk_cnn, linewidth=2.2)
+            if show_variation:
+                var = _resolve_var(cnn_std, auto_topk_std, "ru_cnn", fallback_col="mean_cnn")
+                if var is not None:
+                    lo, up = _safe_bounds(topk_vals, var)
+                    ax1.fill_between(gens, lo, up, color=color_topk_cnn, alpha=variation_alpha)
+
+        if "mean_cnn" in df.columns:
+            pop_vals, auto_pop_std = _get_series_and_std("mean_cnn")
+            ax1.plot(gens, pop_vals, label="Pop mean score", color=color_pop_cnn, linewidth=1.8, linestyle="--")
+            if show_variation:
+                var = _resolve_var(None, auto_pop_std, "mean_cnn")
+                if var is not None:
+                    lo, up = _safe_bounds(pop_vals, var)
+                    ax1.fill_between(gens, lo, up, color=color_pop_cnn, alpha=variation_alpha * 0.7)
+
+        ax1.set_ylabel(f"Model score ({k_tag} vs Pop)", color=color_topk_cnn, fontsize=11, fontweight="semibold")
+
+        # Right axis (Similarity)
+        if ax2 is not None:
+            if "ru_sim" in df.columns:
+                topk_sim_vals, auto_topk_sim_std = _get_series_and_std("ru_sim")
+                ax2.plot(gens, topk_sim_vals, label=f"{k_tag} similarity", color=color_topk_sim, linewidth=2.2)
+                if show_variation:
+                    var = _resolve_var(sim_std, auto_topk_sim_std, "ru_sim", fallback_col="mean_sim")
+                    if var is not None:
+                        lo, up = _safe_bounds(topk_sim_vals, var)
+                        ax2.fill_between(gens, lo, up, color=color_topk_sim, alpha=variation_alpha)
+
+            if "mean_sim" in df.columns:
+                pop_sim_vals, auto_pop_sim_std = _get_series_and_std("mean_sim")
+                ax2.plot(gens, pop_sim_vals, label="Pop mean similarity", color=color_pop_sim, linewidth=1.8, linestyle="--")
+                if show_variation:
+                    var = _resolve_var(None, auto_pop_sim_std, "mean_sim")
+                    if var is not None:
+                        lo, up = _safe_bounds(pop_sim_vals, var)
+                        ax2.fill_between(gens, lo, up, color=color_pop_sim, alpha=variation_alpha * 0.7)
+
+            ax2.set_ylabel(f"Seq similarity ({k_tag} vs Pop)", color=color_topk_sim, fontsize=11, fontweight="semibold")
+
+        default_title = f"BioGA-X evolution history ({k_tag} & Population)"
+        if show_legend is None:
+            show_legend = True
+
+    # --- Mode: "population" / "all" ---
+    elif plot_mode in ("population", "all", "mean"):
+        score_col = "mean_cnn" if "mean_cnn" in df.columns else "ru_cnn"
+        sim_col = "mean_sim" if "mean_sim" in df.columns else "ru_sim"
+
+        score_vals, auto_score_std = _get_series_and_std(score_col)
+        score_label = "Population model score"
+        ax1.plot(gens, score_vals, label=score_label, color=color_topk_cnn, linewidth=2.2)
+
+        if show_variation:
+            var = _resolve_var(cnn_std, auto_score_std, score_col)
+            if var is not None:
+                lo, up = _safe_bounds(score_vals, var)
+                ax1.fill_between(gens, lo, up, color=color_topk_cnn, alpha=variation_alpha)
+
+        ax1.set_ylabel(score_label, color=color_topk_cnn, fontsize=11, fontweight="semibold")
+
+        if ax2 is not None and sim_col in df.columns:
+            sim_vals, auto_sim_std = _get_series_and_std(sim_col)
+            sim_label = "Population seq similarity"
+            ax2.plot(gens, sim_vals, label=sim_label, color=color_topk_sim, linewidth=2.2)
+
+            if show_variation:
+                var = _resolve_var(sim_std, auto_sim_std, sim_col)
+                if var is not None:
+                    lo, up = _safe_bounds(sim_vals, var)
+                    ax2.fill_between(gens, lo, up, color=color_topk_sim, alpha=variation_alpha)
+
+            ax2.set_ylabel(sim_label, color=color_topk_sim, fontsize=11, fontweight="semibold")
+
+        default_title = "BioGA-X evolution history (Population convergence)"
+        if show_legend is None:
+            show_legend = False
+
+    # --- Mode: "top_k" (Default) ---
+    else:
+        score_col = "ru_cnn" if "ru_cnn" in df.columns else "mean_cnn"
+        sim_col = "ru_sim" if "ru_sim" in df.columns else "mean_sim"
+
+        score_vals, auto_score_std = _get_series_and_std(score_col)
+        score_label = f"{k_tag} model score"
+        ax1.plot(gens, score_vals, label=score_label, color=color_topk_cnn, linewidth=2.2)
+
+        if show_variation:
+            var = _resolve_var(cnn_std, auto_score_std, score_col, fallback_col="mean_cnn" if score_col == "ru_cnn" else None)
+            if var is not None:
+                lo, up = _safe_bounds(score_vals, var)
+                ax1.fill_between(gens, lo, up, color=color_topk_cnn, alpha=variation_alpha)
+
+        ax1.set_ylabel(score_label, color=color_topk_cnn, fontsize=11, fontweight="semibold")
+
+        if ax2 is not None and sim_col in df.columns:
+            sim_vals, auto_sim_std = _get_series_and_std(sim_col)
+            sim_label = f"{k_tag} seq similarity"
+            ax2.plot(gens, sim_vals, label=sim_label, color=color_topk_sim, linewidth=2.2)
+
+            if show_variation:
+                var = _resolve_var(sim_std, auto_sim_std, sim_col, fallback_col="mean_sim" if sim_col == "ru_sim" else None)
+                if var is not None:
+                    lo, up = _safe_bounds(sim_vals, var)
+                    ax2.fill_between(gens, lo, up, color=color_topk_sim, alpha=variation_alpha)
+
+            ax2.set_ylabel(sim_label, color=color_topk_sim, fontsize=11, fontweight="semibold")
+
+        default_title = f"BioGA-X evolution history ({k_tag} convergence)"
+        if show_legend is None:
+            show_legend = False
+
+    # Shared axis formatting
     ax1.set_xlabel("Generation", fontsize=11)
-    ax1.set_ylabel(f"Top-{k} model score", color=color_cnn, fontsize=11, fontweight="semibold")
-    ax1.tick_params(axis="y", labelcolor=color_cnn)
+    ax1.tick_params(axis="y", labelcolor=color_topk_cnn)
     ax1.grid(True, linestyle=":", alpha=0.5)
 
-    # Secondary axis (Right): Sequence Similarity (using Top-K ru_sim, fallback to mean_sim)
-    sim_col = "ru_sim" if "ru_sim" in df.columns else ("mean_sim" if "mean_sim" in df.columns else None)
-    if sim_col is not None:
-        ax2 = ax1.twinx()
-        color_sim = "#27a770"
-        ax2.plot(gens, df[sim_col], label=f"Top-{k} seq similarity", color=color_sim, linewidth=2.2)
-        ax2.set_ylabel(f"Top-{k} seq similarity", color=color_sim, fontsize=11, fontweight="semibold")
-        ax2.tick_params(axis="y", labelcolor=color_sim)
+    if ax2 is not None:
+        ax2.tick_params(axis="y", labelcolor=color_topk_sim)
         ax2.grid(False)
 
-    main_title = title or f"BioGA-X evolution history (Top-{k} convergence)"
-    ax1.set_title(main_title, fontsize=12, pad=12)
+    if show_legend:
+        handles1, labels1 = ax1.get_legend_handles_labels()
+        handles2, labels2 = ax2.get_legend_handles_labels() if ax2 is not None else ([], [])
+        ax1.legend(handles1 + handles2, labels1 + labels2, loc="best", framealpha=0.85)
+
+    ax1.set_title(title or default_title, fontsize=12, pad=12)
 
     if save_path is not None:
         fig.savefig(save_path, dpi=dpi, bbox_inches="tight")
@@ -460,3 +690,461 @@ def plot_pareto_scatter(
         plt.show()
 
     return fig, ax
+
+
+
+def plot_motif_trajectory(
+    history: Union[EvolutionResult, pd.DataFrame],
+    config: Optional[BioGAXConfig] = None,
+    motif: Optional[str] = None,
+    metric: str = "rate",
+    as_percentage: bool = True,
+    title: Optional[str] = None,
+    color: str = "#e76f51",
+    count_color: str = "#2b5c8f",
+    marker: str = "o",
+    markersize: float = 5.0,
+    fill_area: bool = True,
+    fill_alpha: float = 0.15,
+    show_legend: bool = True,
+    ax: Optional[plt.Axes] = None,
+    figsize: Tuple[float, float] = (8.0, 4.5),
+    dpi: int = 300,
+    save_path: Optional[str] = None,
+    show: bool = False,
+    **kwargs
+) -> Tuple[plt.Figure, Union[plt.Axes, Tuple[plt.Axes, plt.Axes]]]:
+    """
+    Plot the evolution trajectory of target motif presence rate and/or average count across generations.
+
+    Args:
+        history (Union[EvolutionResult, pd.DataFrame]): EvolutionResult object or history DataFrame.
+        config (BioGAXConfig, optional): Configuration object to infer target_motif.
+        motif (str, optional): Target motif sequence for labeling. If None, inferred from config.
+        metric (str): What metric to plot. Options:
+            - "rate" (or "presence"): Proportion / percentage of sequences containing the motif (default).
+            - "count" (or "avg_count"): Average copy number of the motif per sequence.
+            - "both": Dual-axis plot displaying Presence Rate on the left and Average Count on the right.
+        as_percentage (bool): Whether to scale the presence rate y-axis to percentages (0~100%). Defaults to True.
+        title (str, optional): Custom plot title.
+        color (str): Line and marker color for presence rate (default: "#e76f51" coral).
+        count_color (str): Line and marker color for average count (default: "#2b5c8f" blue).
+        marker (str): Matplotlib marker style (default: "o").
+        markersize (float): Marker size (default: 5.0).
+        fill_area (bool): Whether to render a shaded area/variation under the trajectory (default: True).
+        fill_alpha (float): Transparency of the shaded area (default: 0.15).
+        show_legend (bool): Whether to display the legend (default: True).
+        ax (matplotlib.axes.Axes, optional): Matplotlib axes to render on.
+        figsize (Tuple[float, float]): Canvas size (width, height).
+        dpi (int): Image resolution.
+        save_path (str, optional): Filepath to save the plot.
+        show (bool): Whether to immediately display the figure via plt.show().
+
+    Returns:
+        Tuple[plt.Figure, Union[plt.Axes, Tuple[plt.Axes, plt.Axes]]]: (fig, ax) or (fig, (ax1, ax2))
+    """
+    if isinstance(history, EvolutionResult):
+        df = history.history_df.copy()
+    elif isinstance(history, pd.DataFrame):
+        df = history.copy()
+    else:
+        raise ValueError("`history` must be an EvolutionResult object or pd.DataFrame.")
+
+    chosen_metric = metric.lower().strip()
+    if chosen_metric not in ("rate", "presence", "percentage", "count", "avg_count", "mean_count", "both"):
+        warnings.warn(f"Unknown metric '{metric}', defaulting to 'rate'.")
+        chosen_metric = "rate"
+
+    if chosen_metric in ("rate", "presence", "percentage") and "motif_rate" not in df.columns:
+        raise ValueError("Column 'motif_rate' not found in history. Ensure `target_motif` was configured in BioGAXConfig.")
+    if chosen_metric in ("count", "avg_count", "mean_count") and "motif_avg_count" not in df.columns:
+        raise ValueError("Column 'motif_avg_count' not found in history. Ensure `target_motif` was configured in BioGAXConfig.")
+    if chosen_metric == "both" and ("motif_rate" not in df.columns or "motif_avg_count" not in df.columns):
+        if "motif_rate" in df.columns:
+            warnings.warn("Column 'motif_avg_count' not found, falling back to metric='rate'.")
+            chosen_metric = "rate"
+        else:
+            raise ValueError("Motif columns not found in history. Ensure `target_motif` was configured in BioGAXConfig.")
+
+    resolved_motif = motif or (config.target_motif if config is not None and hasattr(config, "target_motif") else None)
+
+    if ax is None:
+        fig, ax1 = plt.subplots(figsize=figsize, dpi=dpi)
+    else:
+        ax1 = ax
+        fig = ax1.figure
+
+    has_gen = "gen" in df.columns
+    is_multi_run = has_gen and df["gen"].duplicated().any()
+
+    if is_multi_run:
+        grouped = df.groupby("gen", sort=True)
+        gens = grouped.mean().index.to_numpy()
+        rate_vals = grouped["motif_rate"].mean().to_numpy() if "motif_rate" in df.columns else None
+        rate_std = grouped["motif_rate"].std().fillna(0.0).to_numpy() if "motif_rate" in df.columns else None
+        count_vals = grouped["motif_avg_count"].mean().to_numpy() if "motif_avg_count" in df.columns else None
+        count_std = grouped["motif_avg_count"].std().fillna(0.0).to_numpy() if "motif_avg_count" in df.columns else None
+    else:
+        gens = df["gen"].to_numpy() if has_gen else np.arange(len(df))
+        rate_vals = df["motif_rate"].to_numpy(dtype=float) if "motif_rate" in df.columns else None
+        rate_std = None
+        count_vals = df["motif_avg_count"].to_numpy(dtype=float) if "motif_avg_count" in df.columns else None
+        count_std = df["motif_std_count"].to_numpy(dtype=float) if "motif_std_count" in df.columns else None
+
+    # --- Mode 1: Dual-Axis "both" ---
+    if chosen_metric == "both":
+        ax2 = ax1.twinx()
+        scale = 100.0 if as_percentage else 1.0
+        y_rates = rate_vals * scale
+
+        line1 = ax1.plot(
+            gens, y_rates, color=color, linewidth=2.2, marker=marker, markersize=markersize,
+            label=f"Motif '{resolved_motif}' rate (%)" if resolved_motif else "Presence rate (%)"
+        )
+        if fill_area:
+            ax1.fill_between(gens, 0, y_rates, color=color, alpha=fill_alpha)
+
+        ax1.set_xlabel("Generation", fontsize=11)
+        ax1.set_ylabel("Motif Presence Rate (%)" if as_percentage else "Motif Presence Rate", fontsize=11, fontweight="semibold", color=color)
+        ax1.tick_params(axis="y", labelcolor=color)
+        if as_percentage:
+            ax1.set_ylim(-2.0, 105.0)
+            ax1.yaxis.set_major_formatter(mtick.PercentFormatter(100.0))
+        else:
+            ax1.set_ylim(-0.02, 1.05)
+
+        # Right axis: Avg Count
+        line2 = ax2.plot(
+            gens, count_vals, color=count_color, linewidth=2.2, marker="s", markersize=markersize, linestyle="--",
+            label=f"Motif '{resolved_motif}' avg count" if resolved_motif else "Avg count (copies/seq)"
+        )
+        if fill_area and count_std is not None:
+            ax2.fill_between(gens, np.maximum(0, count_vals - count_std), count_vals + count_std, color=count_color, alpha=fill_alpha * 0.8)
+
+        ax2.set_ylabel("Avg Motif Count (copies/seq)", fontsize=11, fontweight="semibold", color=count_color)
+        ax2.tick_params(axis="y", labelcolor=count_color)
+        max_c = np.max(count_vals + (count_std if count_std is not None else 0)) if len(count_vals) > 0 else 1.0
+        ax2.set_ylim(0, max(1.5, max_c * 1.25))
+
+        if len(gens) <= 25 and np.all(np.equal(np.mod(gens, 1), 0)):
+            ax1.set_xticks(gens.astype(int))
+
+        ax1.grid(True, linestyle=":", alpha=0.5)
+        ax2.grid(False)
+
+        if show_legend:
+            all_lines = line1 + line2
+            all_labels = [l.get_label() for l in all_lines]
+            ax1.legend(all_lines, all_labels, loc="upper left", framealpha=0.88)
+
+        default_title = f"BioGA-X Motif Evolution: '{resolved_motif}' (Rate & Avg Count)" if resolved_motif else "BioGA-X Motif Evolution Trajectory"
+        ax1.set_title(title or default_title, fontsize=12, pad=12)
+
+        if save_path is not None:
+            fig.savefig(save_path, dpi=dpi, bbox_inches="tight")
+        if show:
+            plt.show()
+        return fig, (ax1, ax2)
+
+    # --- Mode 2: "count" (Average count only) ---
+    elif chosen_metric in ("count", "avg_count", "mean_count"):
+        label = f"Motif '{resolved_motif}' avg count" if resolved_motif else "Average motif count"
+        ax1.plot(gens, count_vals, label=label, color=count_color, linewidth=2.2, marker=marker, markersize=markersize)
+
+        if fill_area and count_std is not None:
+            lo = np.maximum(0, count_vals - count_std)
+            up = count_vals + count_std
+            ax1.fill_between(gens, lo, up, color=count_color, alpha=fill_alpha * 1.5)
+        elif fill_area:
+            ax1.fill_between(gens, 0, count_vals, color=count_color, alpha=fill_alpha)
+
+        ax1.set_xlabel("Generation", fontsize=11)
+        ax1.set_ylabel("Average Motif Count (copies/seq)", fontsize=11, fontweight="semibold", color=count_color)
+        ax1.tick_params(axis="y", labelcolor=count_color)
+        max_c = np.max(count_vals + (count_std if count_std is not None else 0)) if len(count_vals) > 0 else 1.0
+        ax1.set_ylim(0, max(1.5, max_c * 1.25))
+
+        if len(gens) <= 25 and np.all(np.equal(np.mod(gens, 1), 0)):
+            ax1.set_xticks(gens.astype(int))
+
+        ax1.grid(True, linestyle=":", alpha=0.5)
+        if show_legend:
+            ax1.legend(loc="upper left", framealpha=0.85)
+
+        default_title = f"BioGA-X Motif Average Count: '{resolved_motif}'" if resolved_motif else "BioGA-X Motif Average Count Trajectory"
+        ax1.set_title(title or default_title, fontsize=12, pad=12)
+
+        if save_path is not None:
+            fig.savefig(save_path, dpi=dpi, bbox_inches="tight")
+        if show:
+            plt.show()
+        return fig, ax1
+
+    # --- Mode 3: "rate" (Presence rate only, Default) ---
+    else:
+        scale = 100.0 if as_percentage else 1.0
+        y_vals = rate_vals * scale
+
+        label = f"Motif '{resolved_motif}' rate" if resolved_motif else "Motif presence rate"
+        ax1.plot(gens, y_vals, label=label, color=color, linewidth=2.2, marker=marker, markersize=markersize)
+
+        if is_multi_run and rate_std is not None:
+            y_std = rate_std * scale
+            lo = np.clip(y_vals - y_std, 0.0, 100.0 if as_percentage else 1.0)
+            up = np.clip(y_vals + y_std, 0.0, 100.0 if as_percentage else 1.0)
+            ax1.fill_between(gens, lo, up, color=color, alpha=fill_alpha * 1.5)
+        elif fill_area:
+            ax1.fill_between(gens, 0, y_vals, color=color, alpha=fill_alpha)
+
+        ax1.set_xlabel("Generation", fontsize=11)
+        ylabel = "Motif Presence Rate (%)" if as_percentage else "Motif Presence Rate"
+        ax1.set_ylabel(ylabel, fontsize=11, fontweight="semibold", color=color)
+        ax1.tick_params(axis="y", labelcolor=color)
+
+        if as_percentage:
+            ax1.set_ylim(-2.0, 105.0)
+            ax1.yaxis.set_major_formatter(mtick.PercentFormatter(100.0))
+        else:
+            ax1.set_ylim(-0.02, 1.05)
+
+        if len(gens) <= 25 and np.all(np.equal(np.mod(gens, 1), 0)):
+            ax1.set_xticks(gens.astype(int))
+
+        ax1.grid(True, linestyle=":", alpha=0.5)
+        if show_legend:
+            ax1.legend(loc="best", framealpha=0.85)
+
+        default_title = f"BioGA-X Motif Trajectory: '{resolved_motif}'" if resolved_motif else "BioGA-X Motif Evolution Trajectory"
+        ax1.set_title(title or default_title, fontsize=12, pad=12)
+
+        if save_path is not None:
+            fig.savefig(save_path, dpi=dpi, bbox_inches="tight")
+        if show:
+            plt.show()
+        return fig, ax1
+
+
+def plot_motif_distribution(
+    target: Union[EvolutionResult, List[str]],
+    motif: Optional[str] = None,
+    config: Optional[BioGAXConfig] = None,
+    zoom_hotspot: bool = True,
+    window: Optional[Tuple[int, int]] = None,
+    flank_size: int = 35,
+    max_hotspots: int = 5,
+    min_rate: float = 0.01,
+    title: Optional[str] = None,
+    color: str = "#e76f51",
+    highlight_color: str = "#2b5c8f",
+    figsize: Optional[Tuple[float, float]] = None,
+    dpi: int = 300,
+    save_path: Optional[str] = None,
+    show: bool = False,
+    **kwargs
+) -> Tuple[plt.Figure, Union[plt.Axes, Tuple[plt.Axes, plt.Axes]]]:
+    """
+    Visualize the positional distribution of the target motif across the generated sequence population.
+
+    Specifically designed for long sequences (e.g. 500 ~ 5000+ bp):
+    - Global Track (Upper Panel): Displays the entire sequence landscape, marking hotspot occurrence peaks with callouts.
+    - Zoomed ROI (Lower Panel): Automatically magnifies the primary hotspot (or user-defined window) to show exact flanking coordinates.
+
+    Args:
+        target (Union[EvolutionResult, List[str]]): EvolutionResult object or a list of sequence strings.
+        motif (str, optional): Target motif sequence. Inferred from `config.target_motif` if None.
+        config (BioGAXConfig, optional): Configuration object to infer `target_motif`.
+        zoom_hotspot (bool): Whether to automatically render a zoomed-in focus panel for the primary hotspot on long sequences (default: True).
+        window (Tuple[int, int], optional): Custom coordinate slice (start_idx, end_idx) for the zoomed ROI panel.
+        flank_size (int): Flanking window padding (in bp) around the primary hotspot when zooming (default: 35).
+        max_hotspots (int): Maximum number of top hotspot peaks to annotate with callouts (default: 5).
+        min_rate (float): Minimum presence rate (0.0 ~ 1.0 or percentage) required to be treated as a hotspot (default: 0.01).
+        title (str, optional): Custom title for the global overview track.
+        color (str): Bar and badge theme color (default: "#e76f51" coral).
+        highlight_color (str): Zoom bounding box and accent highlight color (default: "#2b5c8f" blue).
+        figsize (Tuple[float, float], optional): Custom canvas dimensions (width, height).
+        dpi (int): Output image resolution.
+        save_path (str, optional): Filepath to save the plot figure.
+        show (bool): Whether to immediately display the figure via plt.show().
+
+    Returns:
+        Tuple[plt.Figure, Union[plt.Axes, Tuple[plt.Axes, plt.Axes]]]: (fig, ax) or (fig, (ax_main, ax_zoom))
+    """
+    import matplotlib.patches as patches
+
+    if isinstance(target, EvolutionResult):
+        sequences = target.final_population
+    elif isinstance(target, (list, tuple)):
+        sequences = list(target)
+    else:
+        raise ValueError("`target` must be an EvolutionResult object or a list of sequence strings.")
+
+    if not sequences:
+        raise ValueError("Input `sequences` is empty.")
+
+    resolved_motif = motif or (config.target_motif if config is not None and hasattr(config, "target_motif") else None)
+    if not resolved_motif:
+        raise ValueError("`motif` must be specified or provided via `config.target_motif`.")
+    resolved_motif = resolved_motif.strip().upper()
+    k = len(resolved_motif)
+
+    L = max(len(s) for s in sequences)
+    num_seqs = len(sequences)
+    counts = np.zeros(max(1, L - k + 1), dtype=float)
+
+    for s in sequences:
+        s_upper = s.upper()
+        start = 0
+        while True:
+            idx = s_upper.find(resolved_motif, start)
+            if idx == -1:
+                break
+            if idx < len(counts):
+                counts[idx] += 1
+            start = idx + 1
+
+    rates = (counts / num_seqs) * 100.0
+    cutoff = min_rate * 100.0 if min_rate < 1.0 else min_rate
+    hotspot_indices = np.where(rates >= cutoff)[0]
+
+    if len(hotspot_indices) > 0:
+        sorted_indices = hotspot_indices[np.argsort(-rates[hotspot_indices])][:max_hotspots]
+        top_hotspot_idx = sorted_indices[0]
+    else:
+        sorted_indices = []
+        top_hotspot_idx = None
+
+    # Determine if dual-panel zoom is beneficial
+    should_zoom = (window is not None) or (zoom_hotspot and L > 120 and top_hotspot_idx is not None)
+
+    if should_zoom:
+        default_figsize = (11.0, 6.5) if figsize is None else figsize
+        fig, (ax_main, ax_zoom) = plt.subplots(
+            2, 1, figsize=default_figsize, dpi=dpi, gridspec_kw={"height_ratios": [1.15, 1.0]}
+        )
+    else:
+        default_figsize = (10.0, 4.2) if figsize is None else figsize
+        fig, ax_main = plt.subplots(figsize=default_figsize, dpi=dpi)
+        ax_zoom = None
+
+    positions = np.arange(len(rates))
+    bar_width = max(1.0, float(k))
+
+    # --- 1. Global Overview Track ---
+    ax_main.bar(
+        positions + bar_width / 2.0,
+        rates,
+        width=bar_width,
+        color=color,
+        alpha=0.85,
+        edgecolor="#b23b20",
+        linewidth=0.9,
+        label=f"Motif '{resolved_motif}' (len={k})"
+    )
+
+    # Peak annotations on main track
+    for idx in sorted_indices:
+        r = rates[idx]
+        ax_main.annotate(
+            f"Pos {idx} ({r:.1f}%)\n[{idx}:{idx+k}]",
+            xy=(idx + bar_width / 2.0, r),
+            xytext=(idx + bar_width / 2.0, min(108.0, r + 10.0)),
+            ha="center",
+            va="bottom",
+            fontsize=8.5,
+            fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.25", facecolor="#fff3e0", edgecolor=color, alpha=0.95),
+            arrowprops=dict(arrowstyle="->", color="#b23b20", lw=1.1)
+        )
+
+    ax_main.set_xlim(-L * 0.015, L + L * 0.015)
+    ax_main.set_ylim(0, 118)
+    ax_main.yaxis.set_major_formatter(mtick.PercentFormatter(100.0))
+    ax_main.set_xlabel("Global Sequence Position (bp)", fontsize=10.5)
+    ax_main.set_ylabel("Presence Rate (%)", fontsize=10.5, fontweight="semibold")
+    ax_main.grid(True, linestyle=":", alpha=0.5)
+    main_title = title or f"Global Motif Distribution: '{resolved_motif}' across Population (N={num_seqs}, Length={L} bp)"
+    ax_main.set_title(main_title, fontsize=12, pad=10)
+    ax_main.legend(loc="upper right", framealpha=0.85)
+
+    # --- 2. Zoomed ROI Panel ---
+    if should_zoom and ax_zoom is not None:
+        if window is not None:
+            z_start, z_end = window
+        else:
+            z_start = max(0, top_hotspot_idx - flank_size)
+            z_end = min(L, top_hotspot_idx + k + flank_size)
+
+        # Highlight zoom bounding box on the main overview track
+        roi_rect = patches.Rectangle(
+            (z_start, 0),
+            z_end - z_start,
+            110,
+            linewidth=1.4,
+            edgecolor=highlight_color,
+            facecolor=highlight_color,
+            alpha=0.12,
+            linestyle="--"
+        )
+        ax_main.add_patch(roi_rect)
+
+        # Render zoomed region
+        z_len = z_end - z_start
+        z_counts = counts[z_start:min(len(counts), z_end)]
+        z_rates = rates[z_start:min(len(rates), z_end)]
+        z_positions = np.arange(z_start, z_start + len(z_rates))
+
+        ax_zoom.bar(
+            z_positions + 0.5,
+            z_rates,
+            width=1.0,
+            color=color,
+            alpha=0.9,
+            edgecolor="#b23b20",
+            linewidth=0.8
+        )
+
+        # Highlight the exact motif span
+        if top_hotspot_idx is not None and z_start <= top_hotspot_idx <= z_end:
+            motif_box = patches.Rectangle(
+                (top_hotspot_idx, 0),
+                k,
+                max(5.0, rates[top_hotspot_idx]),
+                linewidth=1.6,
+                edgecolor=highlight_color,
+                facecolor="none",
+                linestyle="-"
+            )
+            ax_zoom.add_patch(motif_box)
+            ax_zoom.text(
+                top_hotspot_idx + k / 2.0,
+                min(110.0, rates[top_hotspot_idx] + 6.0),
+                f"Primary Hotspot [{top_hotspot_idx}:{top_hotspot_idx+k}] = {resolved_motif}",
+                ha="center",
+                fontsize=9.5,
+                fontweight="bold",
+                color=highlight_color,
+                bbox=dict(boxstyle="square,pad=0.2", facecolor="#eef5fb", edgecolor=highlight_color, alpha=0.9)
+            )
+
+        ax_zoom.set_xlim(z_start - 0.5, z_end + 0.5)
+        ax_zoom.set_ylim(0, 118)
+        ax_zoom.yaxis.set_major_formatter(mtick.PercentFormatter(100.0))
+        ax_zoom.set_xlabel(f"Zoomed Region around Hotspot ({z_start} ~ {z_end} bp | {z_len} bp window)", fontsize=10.5)
+        ax_zoom.set_ylabel("Presence Rate (%)", fontsize=10.5, fontweight="semibold")
+        ax_zoom.grid(True, linestyle=":", alpha=0.5)
+
+    if should_zoom:
+        plt.tight_layout()
+
+    if save_path is not None:
+        fig.savefig(save_path, dpi=dpi, bbox_inches="tight")
+
+    if show:
+        plt.show()
+
+    return fig, (ax_main, ax_zoom) if should_zoom else ax_main
+
+
+plot_motif_positions = plot_motif_distribution
+
+plot_final_pareto_scatter = plot_pareto_scatter

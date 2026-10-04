@@ -13,6 +13,7 @@ BioGA-X's key features
 - **XAI-Guided Evolutionary Operators**: Employs Explainable AI (e.g., Integrated Gradients) to pinpoint functional hotspots and salient motifs, steering crossover and mutation operations to avoid destructive edits.
 - **Deep Learning Fitness Evaluation**: Seamlessly integrates pre-trained or custom neural networks (CNNs, Transformers, etc.) as objective functions to predict biological activities.
 - **Multi-Objective Optimization (NSGA-II)**: Solves Pareto-optimal trade-offs between maximizing predicted model scores and preserving sequence conservation (via Needleman-Wunsch global alignment).
+- **Biochemical Motif Attraction & Protection**: Dynamically identifies candidate regions using biological substitution matrices (TRANS / BLOSUM62) to attract, lock, and protect essential functional motifs (e.g., transcription factor binding sites).
 - **Multi-Modal Sequence Engineering**: Supports sequence generation and optimization across DNA, RNA, and protein domains out-of-the-box.
 - **Modular & Extensible Architecture**: Easily customize candidate representations, genetic operators, fitness evaluations, and evolutionary hyperparameters.
 
@@ -40,7 +41,7 @@ Found a bug or would like to see a feature implemented? Feel free to submit an
    api_reference
 
 .. toctree::
-   :maxdepth: 2
+   :maxdepth: 1
    :caption: Tutorials:
 
    tutorials

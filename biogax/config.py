@@ -40,12 +40,34 @@ class BioGAXConfig:
     has_stop_codon: bool = False     # Whether sequence/CDS ends with a stop codon. If True, terminal 3 nucleotides are locked (protected).
     is_synonymous: bool = True       # Whether to enforce synonymous mutations in CDS when cds_start is provided.
     
+    # Motif attraction & protection settings
+    target_motif: Optional[str] = None   # Target motif sequence to attract and protect (e.g. 'GAATATTC' or 'RGD')
+    motif_threshold: float = 0.8         # Biochemical similarity threshold (0.0 to 1.0) to trigger instant motif formation
+    protect_motif: bool = True           # Whether to lock and protect formed motif from crossover/mutation
+
     # XAI (Captum IG) settings
     ig_steps: int = 30
     xai_guided_p: float = 0.5  # Probability of using XAI-guided operators (crossover/mutation)
     
     # Hardware device
     device: str = "cuda"  # Default string, converted to torch.device in Wrapper or Engine
+
+    def __post_init__(self):
+        if self.target_motif:
+            self.target_motif = self.target_motif.strip().upper()
+            if self.seq_type == SequenceType.RNA:
+                self.target_motif = self.target_motif.replace('T', 'U')
+            elif self.seq_type == SequenceType.DNA:
+                self.target_motif = self.target_motif.replace('U', 'T')
+            
+            valid_chars = set(self.alphabet)
+            if self.seq_type == SequenceType.RNA:
+                valid_chars = set([c.replace('T', 'U') for c in self.alphabet])
+            invalid = [c for c in self.target_motif if c not in valid_chars]
+            if invalid:
+                raise ValueError(
+                    f"Target motif '{self.target_motif}' contains invalid characters for {self.seq_type}: {set(invalid)}"
+                )
 
     @property
     def normalized_weights(self) -> Tuple[float, float]:
