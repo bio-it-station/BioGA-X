@@ -5,6 +5,7 @@
 :hidden:
 
 RNA Sequence Optimization <rna_optimization>
+DNA Sequence Optimization <dna_optimization>
 ```
 
 
@@ -37,21 +38,23 @@ A complete, step-by-step guided notebook on engineering mRNA sequences. Learn ho
 </div>
 </div>
 
-<div class="tutorial-card upcoming">
+<div class="tutorial-card featured">
 <div class="tutorial-card-header">
-<h3 class="tutorial-card-title">DNA Sequence Optimization: Promoter & Enhancer Design</h3>
+<h3 class="tutorial-card-title">DNA Sequence Optimization: Promoter Engineering & Motif Protection</h3>
 </div>
 <div class="tutorial-badges">
-<span class="tutorial-badge gray">Upcoming</span>
-<span class="tutorial-badge blue">DNA</span>
-<span class="tutorial-badge purple">Transcriptional Activity</span>
-<span class="tutorial-badge green">Motif Protection</span>
+<span class="tutorial-badge blue">Interactive Notebook</span>
+<span class="tutorial-badge green">DNA / Promoter</span>
+<span class="tutorial-badge purple">Motif Formation & Protection</span>
+<span class="tutorial-badge blue">1D CNN Predictor</span>
+<span class="tutorial-badge green">Pareto Multi-Objective</span>
 </div>
 <div class="tutorial-card-desc">
-In silico directed evolution of promoter and enhancer elements to modulate transcriptional activity while preserving critical transcription factor binding motifs (TFBMs) via Explainable AI attribution masking.
+A complete, step-by-step guided notebook on engineering regulatory DNA elements (1500 nt promoters). Learn how to steer in silico directed evolution to maximize transcriptional activity predicted by a 1D Convolutional Neural Network while dynamically discovering, forming, and protecting critical transcription factor binding motifs (<code>GAATATTC</code>). Features custom TorchScript model integration, dual-axis convergence monitoring, Pareto frontier trade-off analysis, and motif accumulation trajectories.
 </div>
 <div class="tutorial-card-footer">
-<span style="font-size: 0.85em; color: #94a3b8; font-style: italic;">Tutorial in active preparation &bull; Coming soon</span>
+<span style="font-size: 0.85em; color: #64748b;">Includes full executable code cells, runtime logs, and high-resolution output figures.</span>
+<a href="dna_optimization.html" target="_blank" class="tutorial-action-btn" style="color: #ffffff !important; text-decoration: none !important;">Launch Tutorial in New Tab ↗</a>
 </div>
 </div>
 
