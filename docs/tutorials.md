@@ -50,7 +50,7 @@ A complete, step-by-step guided notebook on engineering mRNA sequences. Learn ho
 <span class="tutorial-badge green">Pareto Multi-Objective</span>
 </div>
 <div class="tutorial-card-desc">
-A complete, step-by-step guided notebook on engineering regulatory DNA elements (1500 nt promoters). Learn how to steer in silico directed evolution to maximize transcriptional activity predicted by a 1D Convolutional Neural Network while dynamically discovering, forming, and protecting critical transcription factor binding motifs (<code>GAATATTC</code>). Features custom TorchScript model integration, dual-axis convergence monitoring, Pareto frontier trade-off analysis, and motif accumulation trajectories.
+A complete, step-by-step guided notebook on engineering regulatory DNA elements (1500 nt promoters). Learn how to steer in silico directed evolution to maximize transcriptional activity predicted by a 1D Convolutional Neural Network while dynamically discovering, forming, and protecting critical transcription factor binding motifs (<code>GAATATTC</code>). Features custom TorchScript model integration, dual-axis convergence monitoring, Pareto frontier trade-off analysis, motif accumulation trajectories, and spatial distribution mapping.
 </div>
 <div class="tutorial-card-footer">
 <span style="font-size: 0.85em; color: #64748b;">Includes full executable code cells, runtime logs, and high-resolution output figures.</span>

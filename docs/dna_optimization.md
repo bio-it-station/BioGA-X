@@ -1,18 +1,16 @@
-# DNA Sequence Optimization: Promoter Engineering & Motif Protection
-
+# DNA Sequence Optimization: AI-designed synthetic promoter to induce auto-luminescence
 <div class="nb-topbar">
 <div class="nb-meta-group">
 <div class="nb-meta-item"><strong>Format:</strong> Interactive Jupyter Notebook</div>
-<div class="nb-meta-item"><strong>Target:</strong> DNA (1500 nt Promoter / Enhancer)</div>
-<div class="nb-meta-item"><strong>Model:</strong> 1D CNN Activity Predictor</div>
-<div class="nb-meta-item"><strong>Algorithm:</strong> NSGA-II with Motif Attraction & Protection</div>
+<div class="nb-meta-item"><strong>Target:</strong> DNA (1500 nt Promoter)</div>
+<div class="nb-meta-item"><strong>Model:</strong> 1D CNN binary classification model</div>
 </div>
 <div>
 <a href="_static/tutorials/DNA.ipynb" download class="nb-download-btn">📥 Download Notebook (.ipynb)</a>
 </div>
 </div>
 
-This hands-on tutorial demonstrates how to use **BioGA-X** for in silico directed evolution of full-length regulatory DNA sequences (such as promoters or enhancers). Learn how to optimize transcriptional activity predicted by a pre-trained deep learning model while dynamically discovering, forming, and protecting essential transcription factor binding motifs (TFBMs).
+This hands-on tutorial demonstrates how to use **BioGA-X** for in silico directed evolution of full-length regulatory DNA sequences (such as promoters or enhancers). Learn how to optimize transcriptional activity predicted by a pre-trained deep learning model, forming, and protecting essential transcription factor binding sites (TFBS).
 
 ---
 
@@ -25,7 +23,7 @@ When engineering non-coding regulatory DNA sequences (e.g., core promoters, dist
 2. **Dynamic Motif Formation & Attraction (`target_motif`, `motif_threshold`)**:
    Functional promoters depend on specific transcription factor binding sites (TFBS) to recruit RNA polymerase complexes and transcription factors. In this tutorial, the target motif is **`"GAATATTC"`**.
    - Standard random mutations are statistically unlikely to assemble an 8-nt motif by chance in realistic evolutionary timeframes.
-   - BioGA-X scans candidate sequences for windows exhibiting high sequence identity ($\ge$ `motif_threshold`, default `0.8`). When detected, targeted nucleotide substitutions are directed toward completing the motif.
+   - BioGA-X scans candidate sequences for windows exhibiting high sequence identity (>= `motif_threshold`, default `0.8`). When detected, targeted nucleotide substitutions are directed toward completing the motif.
 3. **Motif Protection Operator (`protect_motif=True`)**:
    Once a target motif is successfully assembled (or pre-existing in the wild-type), standard evolutionary operators (random mutations or crossover cuts) risk corrupting or fragmenting it. BioGA-X registers the motif coordinates into an active **protection mask**, immunizing these positions from subsequent disruptive mutations and constraining crossover recombination points to prevent motif destruction.
 4. **Sequence Conservation via Multi-Objective NSGA-II**:
@@ -55,6 +53,7 @@ from biogax import (
     plot_evolution_history,
     plot_pareto_scatter,
     plot_motif_trajectory,
+    plot_motif_positions,
 )
 ```
 
@@ -354,10 +353,46 @@ fig, (ax_rate, ax_count) = plot_motif_trajectory(
 
 ---
 
+#### 5.4 Motif Spatial Distribution & Regional ROI Analysis
+
+To resolve exactly where target motifs have assembled along the 1500 nt promoter sequences across the evolved population, BioGA-X provides `plot_motif_positions` (alias for `plot_motif_distribution`).
+
+This visualization provides a coordinated dual-panel view:
+- **Global Track (Upper Panel)**: Full sequence coordinate space (0–1500 nt) displaying occurrence frequencies across the final population, with callout badges automatically highlighting major hotspot peaks.
+- **Zoomed ROI Track (Lower Panel)**: High-resolution zoom into a specified coordinate window (e.g., `window=(1200, 1400)`), illustrating localized motif presence rates (%) and exact spatial spans.
+
+<div class="nb-cell-header">
+<span class="nb-prompt-in">In [9]:</span>
+<span>Motif Spatial Distribution Plotting</span>
+</div>
+
+```python
+from biogax import plot_motif_positions
+
+# 5-4. Focus explicitly on window coordinates [1200, 1400]
+fig, (ax_main, ax_zoom) = plot_motif_positions(
+    target=results.final_population,
+    motif="GAATATTC",
+    window=(1200, 1400), # Set your range
+    show=True
+)
+```
+
+<div class="nb-output-header">
+<span class="nb-prompt-out">Out [9]:</span>
+<span>Motif Spatial Distribution Output</span>
+</div>
+<div class="nb-output-image-box">
+<img src="_static/tutorials/dna_motif_positions.png" alt="DNA Motif Spatial Distribution and Regional ROI">
+<div class="nb-caption">Figure 4: Spatial distribution of target motif positions across the evolved population. The upper panel maps global occurrence frequencies across the full 1500 nt promoter construct with hotspot callouts, while the lower panel zooms in on the designated region of interest (nt 1200–1400).</div>
+</div>
+
+---
+
 ## Conclusion & Next Steps
 
 You have successfully performed in silico directed evolution on a 1500 nt DNA regulatory promoter construct, achieving high predicted transcriptional activity while actively seeding and protecting the target transcription factor binding motif `"GAATATTC"`.
 
-- Read the **[API Reference](api_reference.md)** to explore operators like `BiochemicalMutator`, `plot_motif_trajectory`, and `XAIGuidedCrossover`.
+- Read the **[API Reference](api_reference.md)** to explore operators like `BiochemicalMutator`, `plot_motif_trajectory`, `plot_motif_positions`, and `XAIGuidedCrossover`.
 - Check the **[RNA Sequence Optimization](rna_optimization.md)** tutorial for mRNA CDS synonymous engineering.
 - Return to **[Tutorials Overview](tutorials.md)** to browse all available guides.
