@@ -1064,7 +1064,7 @@ def plot_motif_distribution(
     ax_main.grid(True, linestyle=":", alpha=0.5)
     main_title = title or f"Global Motif Distribution: '{resolved_motif}' across Population (N={num_seqs}, Length={L} bp)"
     ax_main.set_title(main_title, fontsize=12, pad=10)
-    ax_main.legend(loc="upper right", framealpha=0.85)
+    ax_main.legend(framealpha=0.85)
 
     # --- 2. Zoomed ROI Panel ---
     if should_zoom and ax_zoom is not None:

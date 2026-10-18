@@ -2,7 +2,7 @@
 
 *(Detailed content coming soon)*
 
-**BioGA-X** is a Python framework designed for directed evolution and optimization of biological sequences (DNA, RNA, and protein) guided by Explainable AI (XAI) and Multi-Objective Genetic Algorithms (NSGA-II).
+**BioGA-X** is a Python framework designed for directed evolution and optimization of biological sequences (protein, DNA, and RNA) guided by Explainable AI (XAI) and Multi-Objective Genetic Algorithms (NSGA-II).
 
 ---
 

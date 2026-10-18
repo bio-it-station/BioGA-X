@@ -12,7 +12,7 @@ Central configuration dataclass managing all genetic algorithm hyperparameters, 
 
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `seq_type` | `SequenceType` | `SequenceType.PROTEIN` | Type of biological sequence (`DNA`, `RNA`, or `PROTEIN`). Automatically determines the vocabulary alphabet. |
+| `seq_type` | `SequenceType` | `SequenceType.PROTEIN` | Type of biological sequence (`PROTEIN`, `DNA`, or `RNA`). Automatically determines the vocabulary alphabet. |
 | `max_seq_len` | `int` | `100` | Maximum sequence length for input padding / one-hot matrix representation. |
 | `target_class` | `int` | `1` | Target class output index in the model prediction to maximize. |
 | `num_classes` | `int` | `2` | Total number of classes predicted by the model. |
@@ -59,7 +59,24 @@ When `target_motif` is defined:
 
 ## Examples
 
-### 1. DNA Promoter Optimization with Motif Attraction & Protection
+### 1. Protein Optimization
+```python
+from biogax import BioGAXConfig, SequenceType
+
+config = BioGAXConfig(
+    seq_type=SequenceType.PROTEIN,
+    max_seq_len=70,
+    pop_size=100,
+    n_gen=100,
+    target_class=1,
+    cnn_weight=0.5,
+    sim_weight=0.5,
+    device="cuda"
+)
+print("Normalized weights:", config.normalized_weights)  # (0.5, 0.5)
+```
+
+### 2. DNA Promoter Optimization with Motif Attraction & Protection
 ```python
 from biogax import BioGAXConfig, SequenceType
 
@@ -76,7 +93,7 @@ config = BioGAXConfig(
 )
 ```
 
-### 2. RNA Synonymous Evolution Configuration
+### 3. RNA Synonymous Evolution Configuration
 ```python
 from biogax import BioGAXConfig, SequenceType
 
@@ -91,20 +108,4 @@ config = BioGAXConfig(
     sim_weight=0.4,
     device="cuda"
 )
-```
-
-### 3. Protein Optimization
-```python
-from biogax import BioGAXConfig, SequenceType
-
-config = BioGAXConfig(
-    seq_type=SequenceType.PROTEIN,
-    max_seq_len=150,
-    pop_size=100,
-    n_gen=80,
-    cnn_weight=0.7,
-    sim_weight=0.3,
-    device="cuda"
-)
-print("Normalized weights:", config.normalized_weights)  # (0.7, 0.3)
 ```

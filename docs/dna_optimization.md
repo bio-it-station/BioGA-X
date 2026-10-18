@@ -394,5 +394,6 @@ fig, (ax_main, ax_zoom) = plot_motif_positions(
 You have successfully performed in silico directed evolution on a 1500 nt DNA regulatory promoter construct, achieving high predicted transcriptional activity while actively seeding and protecting the target transcription factor binding motif `"GAATATTC"`.
 
 - Read the **[API Reference](api_reference.md)** to explore operators like `BiochemicalMutator`, `plot_motif_trajectory`, `plot_motif_positions`, and `XAIGuidedCrossover`.
+- Check the **[Protein Sequence Optimization](protein_optimization.md)** tutorial for plastid transit peptide (pTP) engineering.
 - Check the **[RNA Sequence Optimization](rna_optimization.md)** tutorial for mRNA CDS synonymous engineering.
 - Return to **[Tutorials Overview](tutorials.md)** to browse all available guides.

@@ -421,4 +421,6 @@ fig_pareto, ax_pareto = plot_pareto_scatter(
 You have successfully performed directed evolution on a full-length mRNA construct with strict synonymous constraints and multi-modal deep learning fitness guidance.
 
 - Explore the **[API Reference](api_reference.md)** to learn more about customizing `SynonymousMutator` and `XAIGuidedCrossover`.
-- Return to **[Tutorials Overview](tutorials.md)** to explore additional case studies.
+- Check the **[Protein Sequence Optimization](protein_optimization.md)** tutorial for plastid transit peptide (pTP) engineering.
+- Check the **[DNA Sequence Optimization](dna_optimization.md)** tutorial for promoter engineering and motif protection.
+- Return to **[Tutorials Overview](tutorials.md)** to browse all available guides.

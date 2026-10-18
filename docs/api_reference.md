@@ -38,9 +38,9 @@ This page provides an overview of all modules, classes, and functions in the **B
 :header-rows: 0
 
 * - [`biogax.BioGAXConfig`](api/biogax.BioGAXConfig.md)
-  - Central configuration dataclass for GA hyperparameters, multi-objective weights, motif attraction/protection, and RNA/CDS constraints.
+  - Central configuration dataclass for GA hyperparameters, multi-objective weights, motif attraction/protection, and modality-specific constraints (Protein, DNA, RNA/CDS).
 * - [`biogax.SequenceType`](api/biogax.SequenceType.md)
-  - Enum defining supported biological sequence types (`DNA`, `RNA`, `PROTEIN`).
+  - Enum defining supported biological sequence types (`PROTEIN`, `DNA`, `RNA`).
 ```
 
 ---
@@ -52,7 +52,7 @@ This page provides an overview of all modules, classes, and functions in the **B
 :header-rows: 0
 
 * - [`biogax.TorchModelWrapper`](api/biogax.TorchModelWrapper.md)
-  - PyTorch model adapter providing prediction and Integrated Gradients (XAI) feature attribution.
+  - PyTorch model adapter providing prediction and Integrated Gradients (XAI) feature attribution across sequence modalities (Protein, DNA, RNA).
 * - [`biogax.BaseModelWrapper`](api/biogax.BaseModelWrapper.md)
   - Abstract base class defining the required interface for custom model wrappers.
 ```
@@ -78,7 +78,7 @@ This page provides an overview of all modules, classes, and functions in the **B
 :header-rows: 0
 
 * - [`biogax.EvolutionEngine`](api/biogax.EvolutionEngine.md)
-  - Core NSGA-II engine executing directed evolution, multi-objective ranking, motif guidance, and RNA synonymous workflows.
+  - Core NSGA-II engine executing directed evolution, multi-objective ranking, motif guidance, and sequence workflows for Protein, DNA, and RNA.
 * - [`biogax.EvolutionResult`](api/biogax.EvolutionResult.md)
   - Container dataclass storing best evolved sequences, generation trajectories (mean $\pm$ std, Top-K, motif stats), and Pareto fronts.
 ```
@@ -92,7 +92,7 @@ This page provides an overview of all modules, classes, and functions in the **B
 :header-rows: 0
 
 * - [`biogax.plot_sequence_logo`](api/biogax.plot_sequence_logo.md)
-  - Publication-ready Sequence Logo visualization aligned to reference sequences with ROI zooming.
+  - Publication-ready Sequence Logo visualization aligned to reference sequences with ROI zooming (supports Protein, DNA, and RNA).
 * - [`biogax.plot_evolution_history`](api/biogax.plot_evolution_history.md)
   - Dual-axis convergence trajectory plot with optional shaded variation bands ($\pm\sigma$) for Top-K and population means.
 * - [`biogax.plot_pareto_scatter`](api/biogax.plot_pareto_scatter.md)
@@ -114,7 +114,7 @@ This page provides an overview of all modules, classes, and functions in the **B
 :header-rows: 0
 
 * - [`biogax.XAIGuidedCrossover`](api/biogax.XAIGuidedCrossover.md)
-  - Integrated Gradients attribution-guided crossover preserving critical functional motifs.
+  - Integrated Gradients attribution-guided crossover preserving critical functional motifs across Protein, DNA, and RNA sequences.
 * - [`biogax.InFrameCrossover`](api/biogax.InFrameCrossover.md)
   - Reading frame-preserving crossover for RNA CDS regions avoiding frameshift mutations.
 * - [`biogax.StandardTwoPointCrossover`](api/biogax.StandardTwoPointCrossover.md)
@@ -128,7 +128,7 @@ This page provides an overview of all modules, classes, and functions in the **B
 :header-rows: 0
 
 * - [`biogax.XAIGuidedMutator`](api/biogax.XAIGuidedMutator.md)
-  - Mutation operator biasing substitutions toward low-attribution (non-critical) sequence regions.
+  - Mutation operator biasing substitutions toward low-attribution (non-critical) sequence regions for Protein, DNA, and RNA.
 * - [`biogax.SynonymousMutator`](api/biogax.SynonymousMutator.md)
   - Strictly synonymous codon mutator for RNA CDS regions preserving translated amino acids.
 * - [`biogax.StandardMutator`](api/biogax.StandardMutator.md)
@@ -142,7 +142,7 @@ This page provides an overview of all modules, classes, and functions in the **B
 :header-rows: 0
 
 * - [`biogax.BiochemicalMotifAttractor`](api/biogax.BiochemicalMotifAttractor.md)
-  - Biochemical substitution matrix (TRANS / BLOSUM62) guided operator for dynamic motif attraction and protection.
+  - Biochemical substitution matrix (BLOSUM62 for Protein / TRANS for DNA & RNA) guided operator for dynamic motif attraction and protection.
 ```
 
 ### Background Utilities & Sequence Tools

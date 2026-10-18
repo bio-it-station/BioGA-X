@@ -6,7 +6,7 @@ BioGA-X: A multi-objective genetic algorithm via explainable AI for biological s
    :align: center
    :width: 100%
 
-**BioGA-X** is a Python framework tailored for directed evolution and in silico optimization of biological sequences (DNA, RNA, and protein). By synergizing deep learning fitness predictors with Explainable AI (XAI) and Multi-Objective Genetic Algorithms (NSGA-II), BioGA-X accelerates functional sequence design while preserving biological viability and evolutionary integrity.
+**BioGA-X** is a Python framework tailored for directed evolution and in silico optimization of biological sequences (protein, DNA, and RNA). By synergizing deep learning fitness predictors with Explainable AI (XAI) and Multi-Objective Genetic Algorithms (NSGA-II), BioGA-X accelerates functional sequence design while preserving biological viability and evolutionary integrity.
 
 BioGA-X's key features
 ^^^^^^^^^^^^^^^^^^^^^^
@@ -14,7 +14,7 @@ BioGA-X's key features
 - **Deep Learning Fitness Evaluation**: Seamlessly integrates pre-trained or custom neural networks (CNNs, Transformers, etc.) as objective functions to predict biological activities.
 - **Multi-Objective Optimization (NSGA-II)**: Solves Pareto-optimal trade-offs between maximizing predicted model scores and preserving sequence conservation (via Needleman-Wunsch global alignment).
 - **Biochemical Motif Attraction & Protection**: Dynamically identifies candidate regions using biological substitution matrices (TRANS / BLOSUM62) to attract, lock, and protect essential functional motifs (e.g., transcription factor binding sites).
-- **Multi-Modal Sequence Engineering**: Supports sequence generation and optimization across DNA, RNA, and protein domains out-of-the-box.
+- **Multi-Modal Sequence Engineering**: Supports sequence generation and optimization across protein, DNA, and RNA domains out-of-the-box.
 - **Modular & Extensible Architecture**: Easily customize candidate representations, genetic operators, fitness evaluations, and evolutionary hyperparameters.
 
 Citing BioGA-X
