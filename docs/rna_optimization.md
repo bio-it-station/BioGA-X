@@ -1,31 +1,50 @@
-# RNA Sequence Optimization: mRNA CDS & 5' UTR Engineering
+# RNA Sequence Optimization: Fine-Tuning mRNA Translation Initiation (5' UTR & CDS)
 
 <div class="nb-topbar">
 <div class="nb-meta-group">
 <div class="nb-meta-item"><strong>Format:</strong> Interactive Jupyter Notebook</div>
-<div class="nb-meta-item"><strong>Target:</strong> mRNA (5' UTR + Coding Sequence)</div>
-<div class="nb-meta-item"><strong>Model:</strong> Multi-Input CNN (One-Hot + CGR + Codons)</div>
-<div class="nb-meta-item"><strong>Algorithm:</strong> NSGA-II Multi-Objective GA</div>
+<div class="nb-meta-item"><strong>Target:</strong> mRNA (100 nt 5' UTR + 21 nt CDS)</div>
+<div class="nb-meta-item"><strong>Model:</strong> TISE-Net (Multi-Input CNN)</div>
+<div class="nb-meta-item"><strong>Algorithm:</strong> NSGA-II + Synonymous CDS Rules</div>
 </div>
 <div>
 <a href="_static/tutorials/RNA.ipynb" download class="nb-download-btn">📥 Download Notebook (.ipynb)</a>
 </div>
 </div>
 
-This hands-on tutorial demonstrates how to use **BioGA-X** for in silico directed evolution of full-length mRNA constructs containing both a regulatory **5' UTR** and a translated **Coding Sequence (CDS)**.
+This hands-on tutorial shows how to use **BioGA-X** to boost **mRNA translation initiation efficiency** across a 121 nt region spanning both the regulatory **5' UTR** and the beginning of the **Coding Sequence (CDS)**—while guaranteeing that the encoded protein stays **100% identical**.
 
 ---
 
-## Biological Formulation & Constraints
+## Biological Background & Goal
 
-When engineering mRNA sequences for therapeutic or synthetic biology applications (e.g., mRNA vaccines or protein overexpression), two concurrent objectives must be satisfied:
+**Why does the region around the start codon matter?**  
+When a cell reads an mRNA molecule to make a protein, the ribosome must recognize the **start codon (`AUG`)**. The nucleotides immediately surrounding `AUG`—especially the **Kozak sequence context** in the 5' untranslated region (5' UTR)—strongly control how efficiently translation starts and how much protein is produced. By tuning these flanking bases, we can increase protein output **without changing the protein sequence itself**.
 
-1. **Regulatory Exploration in 5' UTR (0 ~ 99 nt)**:
-   The 5' untranslated region directly influences ribosome recruitment, secondary structure, and translation initiation rates. Mutations in this region can freely sample the RNA nucleotide space (`A`, `C`, `G`, `U`).
-2. **Strict Open Reading Frame (ORF) Preservation in CDS (100 ~ 120 nt)**:
-   The coding sequence must produce the exact target polypeptide sequence without introducing premature stop codons or frameshifts. BioGA-X enforces this through:
-   - **`SynonymousMutator`**: Restricts substitutions strictly to synonymous codons yielding identical amino acids.
-   - **`InFrameCrossover`**: Constrains genetic recombination cut points strictly to codon triplets (100 + 3k), preserving the downstream reading frame.
+**How does TISE-Net evaluate mRNA sequences?**  
+In the BioGA-X study, we built **TISE-Net**, a three-branch convolutional neural network (5-fold CV AUROC = `0.885`) trained on a tomato translation efficiency dataset (`TIS_TE_b`). Each input is a **121 nt mRNA window** covering **100 nt upstream** (5' UTR, indices `0–99`) and **21 nt downstream** (the first 7 codons of the CDS, indices `100–120`). TISE-Net combines three complementary views of the sequence:
+1. **5' UTR One-Hot Matrix (`100 × 4`)**: Captures position-specific signals like the Kozak context and competing upstream `AUG` codons.
+2. **Full-Sequence Chaos Game Representation (`12 × 12 × 1`)**: Captures overall nucleotide composition patterns across all 121 nt.
+3. **Downstream Codon Indices (`7` codons)**: Captures codon-level context right after the start codon.
+
+### Region-Specific Rules in This Tutorial
+
+Because the 5' UTR and the CDS play different biological roles, BioGA-X applies different evolutionary rules to each region:
+
+1. **Free Regulatory Tuning in the 5' UTR (positions `0–99`)**:  
+   Bases in the 5' UTR are not translated into protein, so BioGA-X can freely mutate them (`A`, `C`, `G`, `U`) to strengthen the Kozak context or remove competing upstream `AUG` codons.
+2. **Strict Protein Preservation in the CDS (positions `100–120`)**:  
+   Any frameshift or missense mutation here would alter the protein. Setting `is_synonymous=True` automatically activates:
+   - **`SynonymousMutator`**: Only swaps codons for synonymous ones that encode the exact same amino acid (for example, changing the third "wobble" base such as `AAG` → `AAA`, both encoding Lysine).
+   - **`InFrameCrossover`**: Places crossover cuts strictly on codon boundaries (`100 + 3k`) so the reading frame is never shifted.
+
+### Workflow Overview
+
+1. **Step 0–1**: Import BioGA-X and configure the RNA alphabet, CDS boundary (`cds_start=100`), and synonymous rules.
+2. **Step 2**: Convert (if needed) and wrap the multi-input **TISE-Net** model with three custom feature extractors.
+3. **Step 3**: Run `EvolutionEngine` to jointly optimize predicted translation efficiency and sequence similarity.
+4. **Step 4**: Translate both the original and evolved CDS regions to prove the protein sequence is 100% unchanged.
+5. **Step 5**: Inspect the results with a sequence logo, convergence curve, and Pareto scatter plot.
 
 ---
 
@@ -59,7 +78,7 @@ from biogax import (
 
 ### Step 1: Configure Biological & Evolutionary Hyperparameters
 
-Set up the configuration using `BioGAXConfig`. We declare the sequence type as RNA, specify the CDS start boundary at index `100`, enforce synonymous mutations, and define NSGA-II population parameters.
+Create a `BioGAXConfig` object tailored for our 121 nt mRNA construct. Setting `cds_start=100` and `is_synonymous=True` tells BioGA-X exactly where the coding region begins and ensures all CDS edits preserve the encoded protein.
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [2]:</span>
@@ -83,27 +102,27 @@ config = BioGAXConfig(
 
 #### Parameter Breakdown
 
-| Parameter | Value | Biological / Algorithmic Significance |
+| Parameter | Value | What It Does |
 | :--- | :--- | :--- |
-| `seq_type` | `SequenceType.RNA` | Restricts the alphabet to RNA nucleotides (`A`, `C`, `G`, `U`) and loads standard RNA codon mapping tables. |
-| `cds_start` | `100` | Demarcates the boundary between the 5' UTR (`0..99`) and the CDS (`100..120`). |
-| `is_synonymous` | `True` | Automatically enables `SynonymousMutator` and `InFrameCrossover` across the CDS region. |
-| `has_stop_codon` | `False` | Informs the mutation operators that the sequence terminates prior to the stop codon, preventing spurious stop codon insertions. |
-| `align_mode` | `"right"` | Aligns sequences anchored from the 3' boundary during Needleman-Wunsch similarity evaluation. |
-| `no_growth_limit` | `5` | Triggers early stopping when Top-20 fitness fails to improve for 5 consecutive generations. |
-| `n_gen` | `100` | Maximum number of generations for directed evolution. |
-| `pop_size` | `100` | Population size maintained in NSGA-II selection. |
-| `target_class` | `1` | Activity class index to maximize in deep learning models. |
+| `seq_type` | `SequenceType.RNA` | Uses the RNA alphabet (`A`, `C`, `G`, `U`) and standard genetic codon table. |
+| `cds_start` | `100` | Marks the boundary between the 5' UTR (`0–99`) and the CDS (`100–120`). |
+| `is_synonymous` | `True` | Automatically enables `SynonymousMutator` and `InFrameCrossover` in the CDS. |
+| `has_stop_codon` | `False` | Tells BioGA-X this 21 nt CDS is a truncated prefix (no terminal stop codon), preventing accidental stop codons. |
+| `align_mode` | `"right"` | Anchors alignment from the 3' end when computing sequence similarity. |
+| `no_growth_limit` | `5` | Stops evolution early if Top-20 fitness does not improve for 5 straight generations. |
+| `n_gen` | `100` | Maximum number of generations. |
+| `pop_size` | `100` | Number of candidate mRNAs in each NSGA-II generation. |
+| `target_class` | `1` | High translation-initiation efficiency class to maximize. |
 
 ---
 
-### Step 2: Prepare Multi-Input Deep Learning Model
+### Step 2: Prepare the Multi-Input Deep Learning Model
 
-In real-world sequence engineering, fitness predictors frequently take heterogeneous multi-modal inputs (e.g., raw sequence one-hot, structural representations, and codon frequency indices).
+Many real-world genomics models take more than one input tensor. Below we show how to convert a Keras model to TorchScript (optional) and pass custom feature extractors into `TorchModelWrapper`.
 
 #### 2.1 Model Format Conversion (Optional)
 
-If your pre-trained model was saved in TensorFlow/Keras (`.h5`), ONNX, or standard PyTorch (`.pth`), you can convert it into a deployment-ready TorchScript (`.pt`) file using `convert_to_pt`:
+If your model was trained in TensorFlow/Keras (`.h5`), ONNX (`.onnx`), or PyTorch (`.pth`), you can convert it into a standalone TorchScript (`.pt`) file with `convert_to_pt`:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [3]:</span>
@@ -138,10 +157,10 @@ with warnings.catch_warnings():
 
 #### 2.2 Custom Multi-Feature Extractors
 
-Define encoding functions matching the network's three expected input representations:
-- **`onehot_pre`**: Encodes the 100 nt 5' UTR into a `(100, 4)` one-hot matrix.
-- **`cgr_matrix`**: Computes a `(12, 12, 1)` Chaos Game Representation (CGR) matrix capturing scale-independent oligonucleotide distribution patterns.
-- **`encode_post_codons`**: Encodes the 21 nt CDS into 7 base-4 codon indices (`0..63`).
+Define the three encoding functions expected by **TISE-Net**:
+- **`onehot_pre`**: Converts the 100 nt 5' UTR into a `(100, 4)` one-hot matrix.
+- **`cgr_matrix`**: Maps the full 121 nt sequence into a `(12, 12, 1)` Chaos Game Representation (CGR) image capturing global nucleotide patterns.
+- **`encode_post_codons`**: Converts the 21 nt CDS into 7 codon indices (`0–63`).
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [4]:</span>
@@ -210,9 +229,9 @@ def cgr_matrix(
     return mat[..., None]
 ```
 
-#### 2.3 Wrap Model with `TorchModelWrapper`
+#### 2.3 Wrap the Model with `TorchModelWrapper`
 
-Wrap your TorchScript model and pass the three feature extractors. `TorchModelWrapper` automatically batches and routes candidates from the GA population into PyTorch tensors.
+Pass the loaded TorchScript model and the list of three feature extractors to `TorchModelWrapper`. During evolution, BioGA-X will automatically batch every candidate population and feed all three tensors into the model.
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [5]:</span>
@@ -239,9 +258,9 @@ model_wrapper = TorchModelWrapper(
 
 ---
 
-### Step 3: Run Directed Evolution Engine
+### Step 3: Run the Directed Evolution Engine
 
-With the model wrapper and configuration assembled, initialize `EvolutionEngine`. Pass the wild-type / starting mRNA sequence to `engine.evolve()`.
+Initialize `EvolutionEngine` and pass the wild-type mRNA seed sequence (100 nt 5' UTR + 21 nt CDS) to `engine.evolve()`.
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [6]:</span>
@@ -291,7 +310,7 @@ results = engine.evolve(seed_sequence=seed_sequence)
 
 ### Step 4: Verify Protein Sequence Conservation
 
-To strictly prove that the open reading frame remained uncorrupted throughout hundreds of mutational cycles and crossover events, translate both the starting seed sequence and the best evolved candidate into amino acids:
+Let's translate both the starting mRNA seed and the best evolved mRNA into amino acids to confirm that no frameshift or missense mutations occurred in the CDS:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [7]:</span>
@@ -317,17 +336,17 @@ print("Protein sequences 100% identical:", orig_prot == best_prot)
 Best evolved sequence protein:   MHQKIYQ
 Protein sequences 100% identical: True</pre>
 
-> **Biological Verification Passed**: Even though the nucleotide sequence underwent substantial optimization in both the 5' UTR and CDS, the translated peptide product is **100% identical** (`MHQKIYQ`), demonstrating zero frameshift or missense errors.
+> **Biological Check Passed**: Even after optimizing both the 5' UTR and the CDS, the translated peptide is **100% identical** (`MHQKIYQ`). For wet-lab prioritization, you can also apply simple post-processing filters on `results.final_population`—such as removing candidates with extra upstream `AUG` codons or checking for strong Kozak bases (`A/G` at `-3` or `G/C` at `+4/+5`).
 
 ---
 
 ### Step 5: Post-Evolution Analysis & Visualization
 
-BioGA-X provides visualization functions to inspect mutational landscapes, convergence dynamics, and Pareto trade-offs.
+Use BioGA-X's plotting functions to inspect where mutations occurred, how fitness converged, and how the final population balances translation efficiency against sequence similarity.
 
 #### 5.1 Sequence Logo with Reference Alignment
 
-Visualizes nucleotide frequencies across the Top-20 evolved candidates aligned against the original seed sequence:
+Compare the Top-20 evolved mRNAs against the starting wild-type sequence. Notice how the **5' UTR** undergoes targeted edits to improve the Kozak context (and disrupt competing upstream `AUG` sites), while the **CDS** keeps the start codon intact and only adjusts silent third-codon wobble positions:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [8]:</span>
@@ -351,14 +370,14 @@ fig, ax = plot_sequence_logo(
 </div>
 <div class="nb-output-image-box">
 <img src="_static/tutorials/rna_sequence_logo.png" alt="RNA Sequence Logo with Reference Alignment">
-<div class="nb-caption">Figure 1: Sequence logo comparing residue conservation and mutation hotspots across Top-20 candidates against the wild-type reference sequence.</div>
+<div class="nb-caption">Figure 1: Sequence logo of the Top-20 evolved mRNA candidates aligned against the wild-type reference, showing preserved reference bases alongside engineered substitutions in the 5' UTR and synonymous wobble sites in the CDS.</div>
 </div>
 
 ---
 
 #### 5.2 GA Convergence Trajectory
 
-Tracks dual-axis convergence across generations, comparing the deep learning fitness score against sequence similarity:
+Track how the TISE-Net translation score and sequence similarity evolve across generations until early stopping triggers:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [9]:</span>
@@ -381,14 +400,14 @@ fig_hist, ax_hist = plot_evolution_history(
 </div>
 <div class="nb-output-image-box">
 <img src="_static/tutorials/rna_evolution_history.png" alt="BioGA-X Evolution History Trajectory">
-<div class="nb-caption">Figure 2: Dual-axis convergence curve tracking mean and Top-20 fitness improvement alongside sequence similarity across generations.</div>
+<div class="nb-caption">Figure 2: Dual-axis convergence curve tracking mean and Top-20 translation initiation scores alongside sequence similarity across generations.</div>
 </div>
 
 ---
 
 #### 5.3 Pareto Front Scatter Plot
 
-Visualizes the trade-off distribution between model prediction score and sequence similarity across the Pareto frontier:
+View the trade-off between predicted translation initiation efficiency and sequence conservation across the final generation:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [10]:</span>
@@ -411,16 +430,16 @@ fig_pareto, ax_pareto = plot_pareto_scatter(
 </div>
 <div class="nb-output-image-box">
 <img src="_static/tutorials/rna_pareto_scatter.png" alt="BioGA-X Pareto Front Scatter Plot">
-<div class="nb-caption">Figure 3: Pareto-optimal distribution illustrating the multi-objective trade-off between model prediction score and global sequence similarity.</div>
+<div class="nb-caption">Figure 3: Pareto front showing the trade-off between TISE-Net predicted translation efficiency and global sequence similarity, highlighting Top-20 balanced candidates.</div>
 </div>
 
 ---
 
 ## Conclusion & Next Steps
 
-You have successfully performed directed evolution on a full-length mRNA construct with strict synonymous constraints and multi-modal deep learning fitness guidance.
+You have successfully optimized an mRNA construct using a multi-input deep learning predictor—boosting predicted translation initiation efficiency while preserving 100% of the encoded protein sequence.
 
-- Explore the **[API Reference](api_reference.md)** to learn more about customizing `SynonymousMutator` and `XAIGuidedCrossover`.
-- Check the **[Protein Sequence Optimization](protein_optimization.md)** tutorial for plastid transit peptide (pTP) engineering.
-- Check the **[DNA Sequence Optimization](dna_optimization.md)** tutorial for promoter engineering and motif protection.
-- Return to **[Tutorials Overview](tutorials.md)** to browse all available guides.
+- Explore the **[API Reference](api_reference.md)** to learn more about `SynonymousMutator`, `InFrameCrossover`, and `TorchModelWrapper`.
+- Try the **[Protein Sequence Optimization](protein_optimization.md)** tutorial for plastid transit peptide (pTP) engineering.
+- Try the **[DNA Sequence Optimization](dna_optimization.md)** tutorial for plant promoter engineering and motif protection.
+- Return to **[Tutorials Overview](tutorials.md)** to browse all guides.

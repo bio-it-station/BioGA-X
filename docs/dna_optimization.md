@@ -1,39 +1,55 @@
-# DNA Sequence Optimization: AI-designed synthetic promoter to induce auto-luminescence
+# DNA Sequence Optimization: Designing Synthetic Plant Promoters for Auto-Luminescence
+
 <div class="nb-topbar">
 <div class="nb-meta-group">
 <div class="nb-meta-item"><strong>Format:</strong> Interactive Jupyter Notebook</div>
-<div class="nb-meta-item"><strong>Target:</strong> DNA (1500 nt Promoter)</div>
-<div class="nb-meta-item"><strong>Model:</strong> 1D CNN binary classification model</div>
+<div class="nb-meta-item"><strong>Target:</strong> DNA (1500 bp Plant Promoter)</div>
+<div class="nb-meta-item"><strong>Model:</strong> PlantCRE-CNN (1D Residual CNN)</div>
+<div class="nb-meta-item"><strong>Algorithm:</strong> NSGA-II + XAI + Motif Protection</div>
 </div>
 <div>
 <a href="_static/tutorials/DNA.ipynb" download class="nb-download-btn">📥 Download Notebook (.ipynb)</a>
 </div>
 </div>
 
-This hands-on tutorial demonstrates how to use **BioGA-X** for in silico directed evolution of full-length regulatory DNA sequences (such as promoters or enhancers). Learn how to optimize transcriptional activity predicted by a pre-trained deep learning model, forming, and protecting essential transcription factor binding sites (TFBS).
+This hands-on tutorial shows how to use **BioGA-X** to optimize a 1500 bp regulatory DNA promoter sequence. Using a pre-trained deep learning model (**PlantCRE-CNN**), you will turn a low-activity wild-type promoter into a strong phosphate-starvation responsive promoter by forming and protecting key transcription factor binding sites—while keeping the rest of the promoter close to its natural sequence.
 
 ---
 
-## Biological Formulation & Constraints
+## Biological Background & Goal
 
-When engineering non-coding regulatory DNA sequences (e.g., core promoters, distal enhancers, or synthetic expression elements) for therapeutic or metabolic engineering applications, evolutionary design algorithms must solve a delicate multi-objective optimization problem:
+**What are promoters and cis-regulatory elements (CREs)?**  
+A promoter is a stretch of DNA located upstream of a gene that acts like a control switch. Inside each promoter are short DNA patterns called **cis-regulatory elements (CREs)**—binding sites where transcription factors attach to control *when* and *how strongly* a gene turns on, without changing the protein itself.
 
-1. **Maximizing Transcriptional Activity**:
-   The primary objective is to elevate the biological activity score predicted by a pre-trained deep neural network (e.g., a 1D Convolutional Neural Network predicting promoter strength or expression level).
-2. **Dynamic Motif Formation & Attraction (`target_motif`, `motif_threshold`)**:
-   Functional promoters depend on specific transcription factor binding sites (TFBS) to recruit RNA polymerase complexes and transcription factors. In this tutorial, the target motif is **`"GAATATTC"`**.
-   - Standard random mutations are statistically unlikely to assemble an 8-nt motif by chance in realistic evolutionary timeframes.
-   - BioGA-X scans candidate sequences for windows exhibiting high sequence identity (>= `motif_threshold`, default `0.8`). When detected, targeted nucleotide substitutions are directed toward completing the motif.
-3. **Motif Protection Operator (`protect_motif=True`)**:
-   Once a target motif is successfully assembled (or pre-existing in the wild-type), standard evolutionary operators (random mutations or crossover cuts) risk corrupting or fragmenting it. BioGA-X registers the motif coordinates into an active **protection mask**, immunizing these positions from subsequent disruptive mutations and constraining crossover recombination points to prevent motif destruction.
-4. **Sequence Conservation via Multi-Objective NSGA-II**:
-   To avoid generating biologically implausible sequences with severe nucleotide bias, BioGA-X optimizes both **Deep Learning Fitness** and **Global Sequence Similarity** (via Needleman-Wunsch global alignment against the wild-type reference sequence).
+**Why optimize plant promoters?**  
+One exciting application is building **auto-glowing plant biosensors** that emit visible light as an early warning signal when plants lack essential nutrients such as **phosphate (Pi)**. However, testing different CRE combinations and positions in the lab using CRISPR knock-in screening is slow and expensive.
+
+**How does PlantCRE-CNN help?**  
+In the BioGA-X study, we trained **PlantCRE-CNN** (a 1D Residual CNN, 5-fold CV AUROC = `0.930`) on 12 *Arabidopsis thaliana* RNA-seq datasets under normal vs. phosphate-starved conditions. Given a **1500 bp DNA window** around the Transcription Start Site (1000 bp upstream to 500 bp downstream, `-1000` to `+500`), it predicts whether the promoter drives a strong or weak gene response to Pi starvation. Model interpretation confirmed that the network relies heavily on the known core Pi-starvation motif **`GAATATTC`** (the P1BS binding site recognized by PHR1/PHL2 transcription factors).
+
+### Key Design Rules in This Tutorial
+
+1. **Maximize Promoter Activity**: Increase the Pi-starvation response score predicted by PlantCRE-CNN (from near `0.0` toward `1.0`).
+2. **Attract & Form Target Motifs (`target_motif`, `motif_threshold`)**:  
+   Randomly assembling an exact 8 bp motif (`"GAATATTC"`) by chance is very unlikely in just 30 generations. BioGA-X scans each sequence for near-match windows (similarity ≥ `0.8`) and guides substitutions to complete the motif.
+3. **Protect Finished Motifs (`protect_motif=True`)**:  
+   Once a `"GAATATTC"` motif is formed (or already present), BioGA-X automatically locks those positions into a **protection mask** so later mutations or crossovers cannot break it.
+4. **Preserve Natural Sequence Structure (NSGA-II)**:  
+   To prevent unrealistic, heavily scrambled DNA, BioGA-X optimizes **Model Activity** and **Global Sequence Similarity** (Needleman–Wunsch alignment against the wild-type seed) at the same time.
+
+### Workflow Overview
+
+1. **Step 0–1**: Import BioGA-X and configure the DNA length, target motif (`GAATATTC`), and NSGA-II settings.
+2. **Step 2**: Load the pre-trained `PlantCRE-CNN` TorchScript model and wrap it with `TorchModelWrapper`.
+3. **Step 3**: Run `EvolutionEngine` for 30 generations starting from a low-activity wild-type promoter.
+4. **Step 4**: Verify that the motif was successfully created and preserved in the best candidate.
+5. **Step 5**: Plot convergence curves, Pareto trade-offs, motif growth, and where motifs appear along the 1500 bp sequence.
 
 ---
 
 ### Step 0: Import Required Libraries
 
-First, import PyTorch and the core BioGA-X modules:
+First, import PyTorch and the BioGA-X modules we need for configuration, model wrapping, evolution, and plotting:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [1]:</span>
@@ -61,7 +77,7 @@ from biogax import (
 
 ### Step 1: Configure Biological & Evolutionary Hyperparameters
 
-Set up the configuration using `BioGAXConfig`. We declare the sequence type as DNA, specify a maximum sequence length of `1500`, set the target motif to `"GAATATTC"` with a similarity threshold of `0.8`, enable motif protection, and define the NSGA-II population parameters.
+Next, create a `BioGAXConfig` object. Here we set the sequence type to DNA, define the 1500 bp promoter length, specify the target motif `"GAATATTC"` with a `0.8` similarity threshold, and turn on motif protection.
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [2]:</span>
@@ -83,22 +99,22 @@ config = BioGAXConfig(
 
 #### Parameter Breakdown
 
-| Parameter | Value | Biological / Algorithmic Significance |
+| Parameter | Value | What It Does |
 | :--- | :--- | :--- |
-| `seq_type` | `SequenceType.DNA` | Restricts the alphabet to DNA nucleotides (`A`, `C`, `G`, `T`). |
-| `max_seq_len` | `1500` | Sequence length of the regulatory promoter / enhancer construct. |
-| `pop_size` | `100` | Population size maintained in NSGA-II Pareto selection. |
-| `n_gen` | `30` | Maximum number of generations for directed evolution. |
-| `base_mut_prob` | `0.01` | Background per-nucleotide mutation probability. |
-| `target_motif` | `"GAATATTC"` | Specific transcription factor binding motif to engineer into the regulatory sequence. Supports standard IUPAC nucleotide ambiguity codes (`R, Y, S, W, K, M, B, D, H, V, N`, e.g., `"CANNTG"` or `"GAATWTTC"`). |
-| `motif_threshold` | `0.8` | Biochemical similarity threshold; candidate sequence windows with $\ge 80\%$ sequence identity to the target motif are recognized as prospective sites for directed motif formation. |
-| `protect_motif` | `True` | Automatically shields established motifs from subsequent point mutations and destructive crossover cut points. |
+| `seq_type` | `SequenceType.DNA` | Uses the DNA alphabet (`A`, `C`, `G`, `T`). |
+| `max_seq_len` | `1500` | Length of the promoter sequence (`-1000` to `+500` around the TSS). |
+| `pop_size` | `100` | Number of candidate sequences kept in each NSGA-II generation. |
+| `n_gen` | `30` | Maximum number of generations to evolve. |
+| `base_mut_prob` | `0.01` | Background per-base mutation rate (1%). |
+| `target_motif` | `"GAATATTC"` | The Pi-starvation binding motif to form and protect. Also supports standard IUPAC ambiguity codes (`R, Y, S, W, K, M, B, D, H, V, N`, e.g., `"CANNTG"`). |
+| `motif_threshold` | `0.8` | Any 8 bp window with ≥ 80% similarity to the target motif becomes a candidate site for directed motif completion. |
+| `protect_motif` | `True` | Locks completed motifs so future mutations and crossover cuts will not damage them. |
 
 ---
 
 ### Step 2: Prepare Deep Learning Model & Wrapper
 
-Load your pre-trained TorchScript model (`.pt`) evaluating promoter regulatory activity. Then wrap it with `TorchModelWrapper`.
+Load the pre-trained **PlantCRE-CNN** TorchScript model (`.pt`) and wrap it with `TorchModelWrapper`. The wrapper automatically converts DNA strings into tensors for prediction and computes Integrated Gradients for XAI-guided evolution.
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [3]:</span>
@@ -118,16 +134,16 @@ model_wrapper = TorchModelWrapper(
 )
 ```
 
-#### Tensor Formatting Details
+#### How Sequences Are Encoded
 
-- **One-Hot Encoding**: BioGA-X maps DNA nucleotides to standard 4-channel one-hot vectors (`A` &rarr; `[1,0,0,0]`, `C` &rarr; `[0,1,0,0]`, `G` &rarr; `[0,0,1,0]`, `T` &rarr; `[0,0,0,1]`).
-- **Channel Dimension Alignment**: When `channel_first=False`, candidate sequences are formatted as tensors of shape `(Batch Size, Sequence Length, Channels)`, corresponding to `(100, 1500, 4)`. This matches standard 1D CNN architectures commonly used for regulatory genomics and chromatin accessibility modeling.
+- **One-Hot Encoding**: Each DNA base is converted into a 4-channel vector (`A` → `[1,0,0,0]`, `C` → `[0,1,0,0]`, `G` → `[0,0,1,0]`, `T` → `[0,0,0,1]`).
+- **Input Shape**: Setting `channel_first=False` formats the batch as `(Batch Size, Sequence Length, Channels)` = `(100, 1500, 4)`, matching the expected input shape of `PlantCRE-CNN`.
 
 ---
 
-### Step 3: Run Directed Evolution Engine
+### Step 3: Run the Directed Evolution Engine
 
-Initialize `EvolutionEngine` with the configuration and wrapped model, then supply the wild-type 1500 nt seed sequence to `engine.evolve()`.
+Initialize `EvolutionEngine` with your configuration and wrapped model, then pass a 1500 bp wild-type promoter with low baseline activity to `engine.evolve()`.
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [4]:</span>
@@ -221,15 +237,15 @@ results = engine.evolve(seed_sequence=seed_sequence)
 
 ---
 
-### Step 4: Verify Motif Formation & Population Saturation
+### Step 4: Verify Motif Formation & Population Enrichment
 
-Notice how rapidly the directed evolution engine incorporates and protects the motif:
-- In **Generation 0**, the wild-type sequence contained **0 occurrences** (0.0% population presence rate) and a baseline CNN score of only `0.0003`.
-- By **Generation 1**, motif attraction immediately seeded `"GAATATTC"` into **62%** of the population.
-- By **Generation 10**, **89%** of the population carried the motif, with an average of **4.21** copies per promoter, and the Top-20 CNN score reached `0.9921`.
-- By **Generation 30**, **90%** of candidates harbored the motif with an average copy number of **5.87**, while retaining **~94% global sequence similarity** (`0.9391`) to the original promoter.
+Look at how quickly the engine builds and protects the target motif:
+- **Generation 0**: The wild-type promoter has **0 copies** of `"GAATATTC"` and a predicted activity score of only `0.0003`.
+- **Generation 1**: Motif attraction immediately forms `"GAATATTC"` in **62%** of the population.
+- **Generation 10**: **89%** of candidates contain the motif (average **4.21** copies per sequence), and the Top-20 CNN score jumps to **`0.9921`**.
+- **Generation 30**: **90%** of the population carries the motif (average **5.87** copies), while NSGA-II recovers and holds sequence similarity near **94%** (`0.9391`).
 
-We can inspect the exact number of occurrences in the starting seed sequence versus the best evolved candidate:
+Let's compare the motif count in the starting wild-type seed vs. the best evolved promoter:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [5]:</span>
@@ -253,17 +269,17 @@ print(f"Occurrences in Best Candidate: {best_count}")
 Occurrences in Wild-Type seed: 0
 Occurrences in Best Candidate: 6</pre>
 
-> **Biological Verification Passed**: BioGA-X successfully incorporated **6 functional copies** of the target binding motif `"GAATATTC"` into the 1500 nt promoter without disrupting global promoter architecture, while simultaneously elevating the deep learning transcriptional score from near zero to `0.9932`.
+> **Biological Check Passed**: BioGA-X added **6 intact copies** of the Pi-starvation binding motif `"GAATATTC"` into the 1500 bp promoter, raising the predicted activity score from `0.0003` to `0.9932` while preserving ~94% of the original sequence.
 
 ---
 
 ### Step 5: Post-Evolution Analysis & Visualization
 
-BioGA-X provides dedicated plotting functions to inspect convergence trajectories, multi-objective trade-offs, and motif dynamics.
+BioGA-X includes built-in plotting tools so you can inspect how fitness improved, how the two objectives traded off, and where motifs were placed along the promoter.
 
 #### 5.1 GA Convergence Trajectory
 
-Tracks dual-axis convergence across generations, comparing the CNN activity score against sequence similarity:
+Track how the predicted promoter activity (CNN score) and sequence similarity change across all 30 generations:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [6]:</span>
@@ -286,14 +302,14 @@ fig_hist, ax_hist = plot_evolution_history(
 </div>
 <div class="nb-output-image-box">
 <img src="_static/tutorials/dna_evolution_history.png" alt="DNA Evolution History Trajectory">
-<div class="nb-caption">Figure 1: Dual-axis convergence curve tracking mean and Top-20 CNN prediction scores alongside sequence similarity across 30 generations.</div>
+<div class="nb-caption">Figure 1: Dual-axis convergence curve showing mean and Top-20 CNN activity scores (blue) alongside sequence similarity (green) over 30 generations. Note how similarity dips briefly during early motif formation and then recovers above 0.94.</div>
 </div>
 
 ---
 
 #### 5.2 Pareto Front Scatter Plot
 
-Visualizes the multi-objective Pareto trade-off between CNN activity score and wild-type sequence similarity in the final population:
+View the trade-off between promoter activity and sequence similarity in the final generation. Candidates in the upper-right region give the best balance of both objectives:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [7]:</span>
@@ -316,14 +332,14 @@ fig_pareto, ax_pareto = plot_pareto_scatter(
 </div>
 <div class="nb-output-image-box">
 <img src="_static/tutorials/dna_pareto_scatter.png" alt="DNA Pareto Front Scatter Plot">
-<div class="nb-caption">Figure 2: Pareto-optimal distribution illustrating the multi-objective trade-off between CNN predicted activity and sequence similarity.</div>
+<div class="nb-caption">Figure 2: Pareto trade-off between PlantCRE-CNN predicted activity and Needleman–Wunsch sequence similarity in the final population, with Top-20 balanced candidates highlighted.</div>
 </div>
 
 ---
 
-#### 5.3 Motif Accumulation & Protection Trajectory
+#### 5.3 Motif Accumulation Trajectory
 
-BioGA-X includes `plot_motif_trajectory` specifically for DNA motif engineering. Setting `metric="both"` generates a dual-axis curve visualizing both the **population presence rate (%)** and the **average motif copy count**:
+Use `plot_motif_trajectory` with `metric="both"` to see both the **percentage of sequences containing the motif** (left axis) and the **average number of motif copies per sequence** (right axis) over time:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [8]:</span>
@@ -348,18 +364,18 @@ fig, (ax_rate, ax_count) = plot_motif_trajectory(
 </div>
 <div class="nb-output-image-box">
 <img src="_static/tutorials/dna_motif_trajectory.png" alt="DNA Motif Accumulation and Protection Trajectory">
-<div class="nb-caption">Figure 3: Dual-axis motif dynamics tracking population presence rate (%) on the left axis and average motif copy number with standard deviation shading on the right axis.</div>
+<div class="nb-caption">Figure 3: Motif enrichment over 30 generations, tracking population presence rate (%) on the left axis and average copy number per sequence (with ±1 std shading) on the right axis.</div>
 </div>
 
 ---
 
-#### 5.4 Motif Spatial Distribution & Regional ROI Analysis
+#### 5.4 Motif Spatial Distribution & Hotspot Zoom
 
-To resolve exactly where target motifs have assembled along the 1500 nt promoter sequences across the evolved population, BioGA-X provides `plot_motif_positions` (alias for `plot_motif_distribution`).
+Where did BioGA-X place the `"GAATATTC"` motifs? Rather than scattering them randomly, BioGA-X concentrates motifs at specific genomic hotspots where near-match sites and high model importance align.
 
-This visualization provides a coordinated dual-panel view:
-- **Global Track (Upper Panel)**: Full sequence coordinate space (0–1500 nt) displaying occurrence frequencies across the final population, with callout badges automatically highlighting major hotspot peaks.
-- **Zoomed ROI Track (Lower Panel)**: High-resolution zoom into a specified coordinate window (e.g., `window=(1200, 1400)`), illustrating localized motif presence rates (%) and exact spatial spans.
+`plot_motif_positions` (alias for `plot_motif_distribution`) shows two coordinated panels:
+- **Top Panel (Full 1500 bp Overview)**: Shows where motifs appear across the entire promoter and labels major hotspot peaks.
+- **Bottom Panel (Zoomed Window)**: Zooms into a chosen region of interest (here `window=(1200, 1400)`) so you can inspect exact positions and local frequencies.
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [9]:</span>
@@ -384,16 +400,16 @@ fig, (ax_main, ax_zoom) = plot_motif_positions(
 </div>
 <div class="nb-output-image-box">
 <img src="_static/tutorials/dna_motif_positions.png" alt="DNA Motif Spatial Distribution and Regional ROI">
-<div class="nb-caption">Figure 4: Spatial distribution of target motif positions across the evolved population. The upper panel maps global occurrence frequencies across the full 1500 nt promoter construct with hotspot callouts, while the lower panel zooms in on the designated region of interest (nt 1200–1400).</div>
+<div class="nb-caption">Figure 4: Spatial map of 'GAATATTC' across the final population. The upper panel shows the full 1500 bp promoter with hotspot peaks, while the lower panel zooms into positions 1200–1400.</div>
 </div>
 
 ---
 
 ## Conclusion & Next Steps
 
-You have successfully performed in silico directed evolution on a 1500 nt DNA regulatory promoter construct, achieving high predicted transcriptional activity while actively seeding and protecting the target transcription factor binding motif `"GAATATTC"`.
+You have successfully optimized a 1500 bp plant promoter in silico—boosting predicted phosphate-starvation activity from `0.0003` to `0.9932`, forming and protecting 6 copies of the `"GAATATTC"` motif at key hotspots, and keeping ~94% of the natural sequence intact.
 
-- Read the **[API Reference](api_reference.md)** to explore operators like `BiochemicalMutator`, `plot_motif_trajectory`, `plot_motif_positions`, and `XAIGuidedCrossover`.
-- Check the **[Protein Sequence Optimization](protein_optimization.md)** tutorial for plastid transit peptide (pTP) engineering.
-- Check the **[RNA Sequence Optimization](rna_optimization.md)** tutorial for mRNA CDS synonymous engineering.
-- Return to **[Tutorials Overview](tutorials.md)** to browse all available guides.
+- Read the **[API Reference](api_reference.md)** to explore `BiochemicalMotifAttractor`, `plot_motif_trajectory`, `plot_motif_positions`, and `XAIGuidedCrossover`.
+- Try the **[Protein Sequence Optimization](protein_optimization.md)** tutorial for plastid transit peptide (pTP) engineering.
+- Try the **[RNA Sequence Optimization](rna_optimization.md)** tutorial for 5' UTR and synonymous mRNA CDS engineering.
+- Return to **[Tutorials Overview](tutorials.md)** to browse all guides.

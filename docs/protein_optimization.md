@@ -3,8 +3,8 @@
 <div class="nb-topbar">
 <div class="nb-meta-group">
 <div class="nb-meta-item"><strong>Format:</strong> Interactive Jupyter Notebook</div>
-<div class="nb-meta-item"><strong>Target:</strong> Protein (Plastid Transit Peptide, ~60–70 aa)</div>
-<div class="nb-meta-item"><strong>Model:</strong> 1D CNN Binary Classification Predictor</div>
+<div class="nb-meta-item"><strong>Target:</strong> Protein (Plastid Transit Peptide, 70 aa)</div>
+<div class="nb-meta-item"><strong>Model:</strong> PlastidTP (1D CNN Binary Classifier)</div>
 <div class="nb-meta-item"><strong>Algorithm:</strong> NSGA-II Multi-Objective GA + XAI</div>
 </div>
 <div>
@@ -12,27 +12,37 @@
 </div>
 </div>
 
-This hands-on tutorial demonstrates how to use **BioGA-X** for in silico directed evolution of functional protein sequences, focusing on **Plastid Transit Peptides (pTPs)**. Learn how to optimize predicted chloroplast-targeting probability with a pre-trained deep learning classifier while strictly protecting critical initiator residues and preserving sequence viability via Pareto multi-objective optimization.
+This hands-on tutorial shows how to use **BioGA-X** to improve the chloroplast-targeting efficiency of a **Plastid Transit Peptide (pTP)**. Using the pre-trained **PlastidTP** deep learning classifier and Explainable AI (Integrated Gradients), you will boost predicted targeting probability while protecting the essential starting Methionine (`M`) and keeping the peptide close to its natural sequence.
 
 ---
 
-## Biological Formulation & Constraints
+## Biological Background & Goal
 
-Plastid transit peptides (pTPs) are specialized N-terminal targeting sequences that guide nuclear-encoded precursor proteins across the chloroplast envelope membranes through the TOC and TIC translocon complexes. As investigated in the [PlastidTP](https://github.com/brent88310070/PlastidTP) framework (*Feature Mining of Plastid Transit Peptides by Explainable AI and Protein Language Models*), pTP sequences present distinct engineering challenges:
+**What is a Plastid Transit Peptide (pTP)?**  
+Most proteins that work inside plant chloroplasts are actually encoded in the cell nucleus and built in the cytosol. To reach their destination, these proteins carry a short "address tag" (~60–70 amino acids) at their N-terminus (start) called a **plastid transit peptide (pTP)**. This tag guides the protein across the chloroplast membranes through the **TOC and TIC** import complexes.
 
-- **Extreme Sequence Heterogeneity**: Unlike classical signal peptides with well-defined hydrophobic cores, transit peptides exhibit great diversity in length, secondary structure, and amino acid composition across plant and algal lineages.
-- **Subtle Targeting Motifs**: Transit peptide functionality depends on diffuse physicochemical patterns—such as uncharged hydroxylated residues (Ser/Thr), positively charged basic residues (Arg/Lys), and amphipathic motifs—rather than a single strict consensus sequence.
+**Why are pTPs challenging to engineer?**  
+As studied in [PlastidTP](https://github.com/brent88310070/PlastidTP) (*Feature Mining of Plastid Transit Peptides by Explainable AI and Protein Language Models*), pTPs do not share a single rigid motif:
+- **High Sequence Diversity**: Natural transit peptides vary widely in length and amino acid order across plants and algae.
+- **Broad Chemical Preferences**: Instead of one fixed pattern, functional pTPs rely on general physicochemical traits—such as being rich in **Serine (`S`)** and **Threonine (`T`)**, containing positively charged residues (**`R`/`K`**), and keeping negatively charged acidic residues (**Aspartate `D`** and **Glutamate `E`**) low.
 
-When engineering synthetic or enhanced transit peptides with BioGA-X, the evolutionary process balances multiple biological constraints:
+### Key Design Rules in This Tutorial
 
-1. **Maximizing Chloroplast Targeting Efficiency**:
-   The primary optimization goal is to elevate the targeting classification probability predicted by a deep neural network (1D Convolutional Neural Network trained on experimentally validated transit peptides, maximizing Class 1).
-2. **Initiator Residue Protection (`seed_mask`)**:
-   Translation initiation in the cytosol strictly requires the N-terminal Methionine (`M`). In addition, the cleavage and processing of transit peptides can be sensitive to early N-terminal residues. BioGA-X uses a boolean `seed_mask = [True] * 1 + [False] * (len(seed_sequence) - 1)` to shield position 0 from disruptive point mutations and crossover cuts.
-3. **Sequence Viability via Multi-Objective NSGA-II**:
-   Unconstrained sequence modification can lead to polypeptide misfolding, premature aggregation, or loss of secondary structural elements. BioGA-X optimizes both **Deep Learning Targeting Fitness** and **Global Sequence Similarity** (using Needleman-Wunsch global alignment with BLOSUM62 substitution scoring) along a Pareto front.
-4. **XAI-Guided Residue Attribution**:
-   BioGA-X integrates Captum Integrated Gradients to calculate residue-level attribution scores across the 20 amino acid alphabet. Evolutionary operators (`XAIGuidedCrossover` and `XAIGuidedMutator`) preferentially preserve high-attribution functional hotspots while focusing mutations in non-essential positions.
+1. **Maximize Chloroplast Targeting Probability**: Increase the Class 1 probability predicted by the pre-trained **PlastidTP** 1D CNN.
+2. **Protect the Starting Methionine (`seed_mask`)**:  
+   Protein translation in the cytosol always starts with an N-terminal Methionine (`M` at position 0). Passing a boolean `seed_mask` locks position 0 so mutations and crossovers can never alter it.
+3. **Preserve Sequence Viability (NSGA-II)**:  
+   Changing too many amino acids at once can cause misfolding or loss of function. BioGA-X optimizes **Targeting Score** and **Global Sequence Similarity** (Needleman–Wunsch alignment) together along a Pareto front.
+4. **Accelerate Search with XAI Guidance**:  
+   Using **Integrated Gradients**, BioGA-X scores how important each residue is to the model's prediction. By default (`xai_guided_p=0.5`), mixing XAI-guided and random operators reaches high-confidence scores (≥ `0.95`) **nearly 2× faster** than random search alone—while keeping key beneficial residues intact.
+
+### Workflow Overview
+
+1. **Step 0–1**: Import BioGA-X and configure the protein alphabet, length (`70`), and equal multi-objective weights.
+2. **Step 2**: Load the pre-trained **PlastidTP** TorchScript model and wrap it with `TorchModelWrapper`.
+3. **Step 3**: Define the starting seed peptide and Methionine protection mask, then run `EvolutionEngine`.
+4. **Step 4**: Check the improvement in targeting score, sequence similarity, and N-terminal `M` conservation.
+5. **Step 5**: Visualize residue changes (sequence logo), convergence curves, and the Pareto front.
 
 ---
 
@@ -64,7 +74,7 @@ from biogax import (
 
 ### Step 1: Configure Biological & Evolutionary Hyperparameters
 
-Configure the directed evolution engine using `BioGAXConfig`. Set `seq_type=SequenceType.PROTEIN`, configure maximum sequence length to `70`, specify `target_class=1` (plastid-targeted), and set equal multi-objective weights for model fitness and sequence similarity.
+Set up `BioGAXConfig` for protein optimization. We specify `seq_type=SequenceType.PROTEIN`, a maximum length of `70` amino acids, `target_class=1` (chloroplast-targeted), and equal weights (`0.5` / `0.5`) for model score and sequence similarity.
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [2]:</span>
@@ -85,21 +95,21 @@ config = BioGAXConfig(
 
 #### Parameter Breakdown
 
-| Parameter | Value | Biological / Algorithmic Significance |
+| Parameter | Value | What It Does |
 | :--- | :--- | :--- |
-| `seq_type` | `SequenceType.PROTEIN` | Configures the alphabet to the standard 20 amino acids (`A`, `C`, `D`, `E`, `F`, `G`, `H`, `I`, `K`, `L`, `M`, `N`, `P`, `Q`, `R`, `S`, `T`, `V`, `W`, `Y`). |
-| `max_seq_len` | `70` | Input dimension window accommodating full-length transit peptides up to 70 amino acids with zero-padding. |
-| `n_gen` | `100` | Maximum number of evolutionary generations (subject to early stopping if elite fitness plateaus). |
-| `pop_size` | `100` | Population size evaluated in NSGA-II non-dominated sorting and crowding distance selection. |
-| `target_class` | `1` | Model output class index corresponding to the functional transit peptide state. |
-| `cnn_weight` | `0.5` | Weight assigned to deep learning prediction score in composite fitness ranking. |
-| `sim_weight` | `0.5` | Weight assigned to sequence similarity (Needleman–Wunsch) against the starting wild-type seed. |
+| `seq_type` | `SequenceType.PROTEIN` | Uses the standard 20 amino acid alphabet (`A, C, D, E, F, G, H, I, K, L, M, N, P, Q, R, S, T, V, W, Y`). |
+| `max_seq_len` | `70` | Maximum peptide length expected by the model (shorter peptides are zero-padded). |
+| `n_gen` | `100` | Maximum number of generations (stops automatically if Top-20 fitness plateaus). |
+| `pop_size` | `100` | Number of candidate peptides evaluated in each NSGA-II generation. |
+| `target_class` | `1` | Output class index representing a functional plastid transit peptide. |
+| `cnn_weight` | `0.5` | Weight given to the deep learning targeting score when ranking Top-K candidates. |
+| `sim_weight` | `0.5` | Weight given to global sequence similarity against the wild-type seed. |
 
 ---
 
 ### Step 2: Prepare Deep Learning Model & Wrapper
 
-Load your pre-trained TorchScript model (`.pt`) and initialize `TorchModelWrapper`.
+Load the pre-trained **PlastidTP** TorchScript model (`.pt`) and wrap it with `TorchModelWrapper` so BioGA-X can run both batch predictions and Integrated Gradients attribution.
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [3]:</span>
@@ -122,16 +132,16 @@ model_wrapper = TorchModelWrapper(
 )
 ```
 
-#### Tensor Formatting Details
+#### How Sequences Are Encoded
 
-- **Amino Acid One-Hot Matrix**: BioGA-X encodes polypeptides into 20-channel one-hot tensors representing the standard amino acids.
-- **Input Dimension Alignment**: Setting `channel_first=True` produces tensors of shape `(Batch Size, 20, 70)`, matching standard PyTorch 1D Convolutional Neural Network architectures used in protein sequence modeling and signal peptide classification (such as [PlastidTP](https://github.com/brent88310070/PlastidTP)).
+- **20-Channel One-Hot Matrix**: Each amino acid is encoded as a 20-dimensional one-hot vector.
+- **Input Shape**: Setting `channel_first=True` formats each batch as `(Batch Size, 20, 70)`, matching standard PyTorch 1D CNN layers used in [PlastidTP](https://github.com/brent88310070/PlastidTP).
 
 ---
 
-### Step 3: Run Directed Evolution Engine
+### Step 3: Run the Directed Evolution Engine
 
-Define the wild-type plastid transit peptide starting sequence (60 aa) and establish the protection mask for the N-terminal Methionine (`M` at position 0). Then launch the NSGA-II evolutionary search:
+Define the starting 70 aa wild-type seed sequence and create `INPUT_MASK` to lock the N-terminal Methionine (`M` at index 0). Then launch `engine.evolve()`:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [4]:</span>
@@ -139,7 +149,7 @@ Define the wild-type plastid transit peptide starting sequence (60 aa) and estab
 </div>
 
 ```python
-# Wild-type plastid transit peptide starting seed sequence (60 aa)
+# Wild-type plastid transit peptide starting seed sequence (70 aa)
 seed_sequence = "MAESKVVVPESVLKKIKRQEEWALAKKDEAVAAKKKSVEARKLIFKRAEQYAKEYAEKDNELIRLKREAK"
 
 # Protect the initial Methionine (M) residue from mutation and crossover
@@ -200,13 +210,13 @@ results = engine.evolve(seed_sequence=seed_sequence, seed_mask=INPUT_MASK)
 
 ### Step 4: Verify Optimization Results
 
-Notice the rapid convergence profile achieved by the engine:
-- The starting wild-type seed sequence had a baseline model targeting probability of **`0.3183`** (31.8%).
-- By **Generation 5**, Top-20 elite candidates surpassed **`0.9487`**.
-- By **Generation 24**, elite candidates reached a peak targeting probability of **`0.9791`** while retaining **`~84%`** sequence identity with the wild-type reference.
-- The engine's adaptive stagnation detector engaged at Generation 35, triggering early stopping after 3 consecutive generations without significant Pareto growth.
+Look at how smoothly the engine converges:
+- **Start (Wild-Type)**: Baseline chloroplast-targeting probability is **`0.3183`** (31.8%).
+- **Generation 5**: Top-20 candidates already jump past **`0.9487`**.
+- **Generation 24**: Elite candidates peak at **`0.9791`** while recovering sequence similarity to **`~84%`**.
+- **Generation 35**: Early stopping automatically ends the run once Top-20 improvement plateaus for 3 consecutive generations.
 
-We can inspect the optimization outcome programmatically:
+Let's print a quick summary of the best evolved peptide:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [5]:</span>
@@ -231,17 +241,17 @@ Best Candidate CNN Score      : 0.9791
 Best Candidate Sim Score      : 0.8407
 N-terminal Methionine Intact  : True</pre>
 
-> **Biological Verification Passed**: The evolved transit peptide achieved a >3-fold increase in predicted targeting probability (from `0.3183` to `0.9791`) while maintaining `>84%` sequence homology to the natural transit peptide, with the essential initiator Methionine strictly preserved.
+> **Biological Check Passed**: Predicted chloroplast-targeting probability increased more than **3-fold** (from `0.3183` to `0.9791`) while keeping **>84%** sequence similarity to the wild-type peptide and strictly preserving the starting Methionine (`M`).
 
 ---
 
 ### Step 5: Post-Evolution Analysis & Visualization
 
-BioGA-X offers dedicated visualization utilities to analyze residue-level conservation, generational convergence trajectories, and Pareto trade-offs.
+Inspect which amino acids changed, how fitness and similarity converged, and how the final Pareto front looks.
 
 #### 5.1 Sequence Logo with Reference Alignment
 
-Visualizes residue conservation and mutation hotspots across the Top-20 elite population aligned against the starting wild-type seed:
+Compare the Top-20 evolved peptides against the wild-type seed. Residues kept identical to the reference appear in **green**, while engineered substitutions appear in **red**. Notice how BioGA-X reflects genuine transit peptide biology—keeping beneficial **Serine (`S`)** residues while selectively replacing unfavorable negatively charged residues (**`D`/`E`**) at flexible sites:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [6]:</span>
@@ -266,14 +276,14 @@ fig, ax = plot_sequence_logo(
 </div>
 <div class="nb-output-image-box">
 <img src="_static/tutorials/protein_sequence_logo.png" alt="Protein Sequence Logo with Reference Alignment">
-<div class="nb-caption">Figure 1: Sequence Logo visualization of the Top-20 elite evolved sequences aligned to the wild-type reference. Residues matching the reference appear in the upper stack, while mutated residues and consensus shifts are displayed below.</div>
+<div class="nb-caption">Figure 1: Sequence logo of the Top-20 evolved transit peptides aligned to the wild-type reference. Conserved reference residues are shown in green, and engineered substitutions are highlighted in red.</div>
 </div>
 
 ---
 
 #### 5.2 GA Convergence Trajectory
 
-Tracks dual-axis convergence across generations, comparing the CNN targeting activity score against sequence similarity:
+Track how the PlastidTP targeting score (left axis) and sequence similarity (right axis) evolve across generations:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [7]:</span>
@@ -297,14 +307,14 @@ fig_hist, ax_hist = plot_evolution_history(
 </div>
 <div class="nb-output-image-box">
 <img src="_static/tutorials/protein_evolution_history.png" alt="Protein GA Convergence Trajectory">
-<div class="nb-caption">Figure 2: Dual-axis convergence trajectory showing Top-20 and population mean CNN targeting probability (left axis) alongside sequence similarity (right axis) over 35 generations until early stopping.</div>
+<div class="nb-caption">Figure 2: Dual-axis convergence curve showing Top-20 and population mean PlastidTP scores (left axis) alongside sequence similarity (right axis) over 35 generations until early stopping.</div>
 </div>
 
 ---
 
 #### 5.3 Pareto Front Scatter Plot
 
-Visualizes the multi-objective Pareto trade-off between CNN targeting probability and wild-type sequence similarity in the final population:
+View the trade-off between chloroplast-targeting probability and sequence similarity in the final generation. Candidates in the upper-right frontier (orange) offer the strongest balance of both goals:
 
 <div class="nb-cell-header">
 <span class="nb-prompt-in">In [8]:</span>
@@ -328,17 +338,17 @@ fig_pareto, ax_pareto = plot_pareto_scatter(
 </div>
 <div class="nb-output-image-box">
 <img src="_static/tutorials/protein_pareto_scatter.png" alt="Protein Pareto Front Scatter Plot">
-<div class="nb-caption">Figure 3: Pareto-optimal distribution illustrating the multi-objective trade-off between CNN predicted targeting score and sequence similarity in the final evolved population, highlighting the Top-20 right-upper frontier candidates.</div>
+<div class="nb-caption">Figure 3: Pareto front showing the trade-off between predicted targeting probability and wild-type sequence similarity in the final population, highlighting Top-20 upper-right candidates.</div>
 </div>
 
 ---
 
 ## Conclusion & Next Steps
 
-You have successfully performed in silico directed evolution on a plastid transit peptide (pTP), significantly boosting predicted chloroplast-targeting probability while protecting the translation initiation Methionine and maintaining global sequence viability.
+You have successfully optimized a plastid transit peptide (pTP) in silico—more than tripling its predicted chloroplast-targeting probability while protecting the N-terminal Methionine and maintaining >84% sequence similarity.
 
-- Explore the **[API Reference](api_reference.md)** to inspect advanced parameters in `BioGAXConfig`, `EvolutionEngine`, and `TorchModelWrapper`.
-- Check the **[DNA Sequence Optimization](dna_optimization.md)** tutorial for promoter engineering and motif attraction/protection.
-- Check the **[RNA Sequence Optimization](rna_optimization.md)** tutorial for synonymous mRNA CDS evolution.
-- Consult the [PlastidTP Repository](https://github.com/brent88310070/PlastidTP) for details on deep learning architectures and XAI attribution methodologies applied to transit peptides.
-- Return to **[Tutorials Overview](tutorials.md)** to browse all available guides.
+- Explore the **[API Reference](api_reference.md)** to customize `BioGAXConfig`, `EvolutionEngine`, and `TorchModelWrapper`.
+- Try the **[DNA Sequence Optimization](dna_optimization.md)** tutorial for plant promoter engineering and motif protection.
+- Try the **[RNA Sequence Optimization](rna_optimization.md)** tutorial for 5' UTR and synonymous mRNA CDS engineering.
+- Visit the **[PlastidTP Repository](https://github.com/brent88310070/PlastidTP)** to learn more about the transit peptide classifier and XAI feature mining.
+- Return to **[Tutorials Overview](tutorials.md)** to browse all guides.

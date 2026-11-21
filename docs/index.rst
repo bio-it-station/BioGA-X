@@ -6,25 +6,29 @@ BioGA-X: A multi-objective genetic algorithm via explainable AI for biological s
    :align: center
    :width: 100%
 
-**BioGA-X** is a Python framework tailored for directed evolution and in silico optimization of biological sequences (protein, DNA, and RNA). By synergizing deep learning fitness predictors with Explainable AI (XAI) and Multi-Objective Genetic Algorithms (NSGA-II), BioGA-X accelerates functional sequence design while preserving biological viability and evolutionary integrity.
+**BioGA-X** is a lightweight, plug-and-play Python framework for in silico directed evolution and optimization of biological sequences (**protein**, **DNA**, and **RNA**). Requiring only a pre-trained deep learning model and a starting seed sequence, BioGA-X combines **Explainable AI (XAI)** with **Multi-Objective Genetic Algorithms (NSGA-II)** to improve predicted biological activity while preserving sequence conservation and key functional features.
 
 BioGA-X's key features
 ^^^^^^^^^^^^^^^^^^^^^^
-- **XAI-Guided Evolutionary Operators**: Employs Explainable AI (e.g., Integrated Gradients) to pinpoint functional hotspots and salient motifs, steering crossover and mutation operations to avoid destructive edits.
-- **Deep Learning Fitness Evaluation**: Seamlessly integrates pre-trained or custom neural networks (CNNs, Transformers, etc.) as objective functions to predict biological activities.
-- **Multi-Objective Optimization (NSGA-II)**: Solves Pareto-optimal trade-offs between maximizing predicted model scores and preserving sequence conservation (via Needleman-Wunsch global alignment).
-- **Biochemical Motif Attraction & Protection**: Dynamically identifies candidate regions using biological substitution matrices (TRANS / BLOSUM62) to attract, lock, and protect essential functional motifs (e.g., transcription factor binding sites).
-- **Multi-Modal Sequence Engineering**: Supports sequence generation and optimization across protein, DNA, and RNA domains out-of-the-box.
-- **Modular & Extensible Architecture**: Easily customize candidate representations, genetic operators, fitness evaluations, and evolutionary hyperparameters.
+- **XAI-Guided Evolutionary Operators**: Uses Explainable AI (Integrated Gradients) to identify important functional sites and steer crossover and mutation toward flexible regions—accelerating optimization by over 2× compared to unguided search while protecting critical residues.
+- **Plug-and-Play Deep Learning Fitness**: Works with any pre-trained PyTorch, TensorFlow/Keras, or ONNX neural network (CNNs, Transformers, multi-input models, etc.) without retraining generative models.
+- **Multi-Objective Optimization (NSGA-II)**: Balances two competing goals at once—maximizing predicted biological activity and maintaining sequence similarity (via Needleman–Wunsch global alignment) to keep designs biologically realistic.
+- **Domain-Specific Biological Rules**: Supports customizable constraints across modalities, including user-defined residue protection masks for proteins, dynamic motif attraction and protection (using BLOSUM62 / TRANS matrices) for regulatory DNA, and strictly synonymous codon mutation with in-frame crossover for coding RNA.
+- **Unified Multi-Modal Support**: Handles protein, DNA, and RNA sequence engineering within a single consistent workflow.
+- **Modular & Built-In Visualization**: Easily customize genetic operators and hyperparameters, and inspect results with publication-ready plots (sequence logos, convergence curves, Pareto fronts, and motif maps).
 
 Citing BioGA-X
 ^^^^^^^^^^^^^^
-If you include or rely on BioGA-X when publishing research, please adhere to the following citation guide:
+If you use BioGA-X in your research, please cite our work:
 
 .. code-block:: bibtex
 
-    @article{
-        comming soon...
+    @article{tsai2026biogax,
+        title   = {BioGA-X: A Multi-objective Genetic Algorithm via Explainable AI for Biological Sequence Optimization},
+        author  = {Tsai, Bing-Shiun and Su, En-Hsuan and Liu, Ming-Jung and Li, Hsou-min and Tsai, Huai-Kuang},
+        year    = {2026},
+        note    = {Manuscript in preparation},
+        url     = {https://github.com/brent88310070/BioGA-X}
     }
 
 Support
