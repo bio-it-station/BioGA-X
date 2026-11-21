@@ -1,14 +1,18 @@
 <p align="center">
-  <img src="docs/_static/BioGA-X_LOGO.png" alt="BioGA-X Logo" width="60%" />
+  <a href="https://bioga-x.readthedocs.io/en/latest/index.html">
+    <img src="docs/_static/BioGA-X_LOGO.png" alt="BioGA-X Logo" width="85%" />
+  </a>
 </p>
 
-<h1 align="center">BioGA-X</h1>
+<h1 align="center">
+  <a href="https://bioga-x.readthedocs.io/en/latest/index.html">BioGA-X</a>
+</h1>
 
 <p align="center">
   <b>A Multi-Objective Genetic Algorithm via Explainable AI for Biological Sequence Optimization</b>
 </p>
 
-**BioGA-X** is a simple, plug-and-play Python tool for optimizing **protein**, **DNA**, and **RNA** sequences. Just provide a trained deep learning model and a starting sequence — BioGA-X combines **Explainable AI (XAI)** with **Multi-Objective Genetic Algorithms (NSGA-II)** to boost predicted biological activity while keeping sequences close to nature.
+[**BioGA-X**](https://bioga-x.readthedocs.io/en/latest/index.html) is a simple, plug-and-play Python tool for optimizing **protein**, **DNA**, and **RNA** sequences. Just provide a trained deep learning model and a starting sequence — BioGA-X combines **Explainable AI (XAI)** with **Multi-Objective Genetic Algorithms (NSGA-II)** to boost predicted biological activity while keeping sequences close to nature.
 
 <p align="center">
   <img src="docs/_static/BioGA-X_abstract.png" alt="BioGA-X Workflow" width="100%" />
