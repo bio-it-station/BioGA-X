@@ -1,3 +1,9 @@
+.. image:: _static/BioGA-X_LOGO.png
+   :alt: BioGA-X Logo
+   :align: center
+   :width: 60%
+   :class: biogax-hero-logo
+
 BioGA-X: A multi-objective genetic algorithm via explainable AI for biological sequence optimization
 ======================================================================================================
 
