@@ -26,6 +26,7 @@ html_css_files = [
 
 html_theme_options = {
     'logo_only': True,
+    'version_selector': False,
     'collapse_navigation': True,
     'includehidden': False,
     'navigation_depth': 2,

@@ -1,11 +1,28 @@
 /* BioGA-X Custom Documentation Styling */
 
+/* Narrow left sidebar on desktop (default 300px -> 230px) */
+@media screen and (min-width: 769px) {
+    .wy-nav-side {
+        width: 230px !important;
+    }
+    .wy-side-scroll {
+        width: 250px !important;
+    }
+    .wy-side-nav-search,
+    .wy-menu-vertical {
+        width: 230px !important;
+    }
+    .wy-nav-content-wrap {
+        margin-left: 230px !important;
+    }
+}
+
 /* Sidebar top-left logo area (returns to home page on click) */
 .wy-nav-side .wy-side-nav-search,
 .wy-side-nav-search {
     background-color: #ffffff !important;
     border-bottom: 1px solid #e2e8f0;
-    padding: 8px 14px 10px 14px !important;
+    padding: 8px 12px 10px 12px !important;
     margin-bottom: 0 !important;
 }
 
@@ -13,7 +30,7 @@
 .wy-side-nav-search > a.icon {
     display: block !important;
     padding: 0 !important;
-    margin: 0 auto 8px auto !important;
+    margin: 0 auto 6px auto !important;
 }
 
 .wy-side-nav-search > a:focus:not(:focus-visible) {
@@ -22,7 +39,7 @@
 
 .wy-side-nav-search > a img.logo,
 .wy-side-nav-search img.logo {
-    max-width: 125px !important;
+    max-width: 110px !important;
     width: auto !important;
     height: auto !important;
     padding: 0 !important;
@@ -30,7 +47,9 @@
     background-color: transparent !important;
 }
 
-.wy-side-nav-search > div.version {
+.wy-side-nav-search > div.version,
+.wy-side-nav-search .version-switch,
+.wy-side-nav-search .switch-menus {
     display: none !important;
 }
 
