@@ -19,7 +19,7 @@ Designed specifically for both short and long biological sequences (e.g., $100 \
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `target` | `Union[EvolutionResult, List[str]]` | *Required* | `EvolutionResult` instance or list/tuple of evolved candidate sequence strings. |
-| `motif` | `Optional[str]` | `None` | Target motif string to search. If `None`, inferred from `config.target_motif`. |
+| `motif` | `Optional[str]` | `None` | Target motif string to search (supports standard IUPAC nucleotide ambiguity codes for DNA/RNA, e.g. `'CANNTG'`). If `None`, inferred from `config.target_motif`. |
 | `config` | `Optional[BioGAXConfig]` | `None` | Configuration object used to infer `target_motif`. |
 | `zoom_hotspot` | `bool` | `True` | Whether to automatically generate the dual-panel zoomed focus track when sequence length $> 120\text{ bp}$. |
 | `window` | `Optional[Tuple[int, int]]` | `None` | Explicit coordinate range `(start_idx, end_idx)` to zoom in on for the lower panel. |

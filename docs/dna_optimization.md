@@ -90,7 +90,7 @@ config = BioGAXConfig(
 | `pop_size` | `100` | Population size maintained in NSGA-II Pareto selection. |
 | `n_gen` | `30` | Maximum number of generations for directed evolution. |
 | `base_mut_prob` | `0.01` | Background per-nucleotide mutation probability. |
-| `target_motif` | `"GAATATTC"` | Specific transcription factor binding motif to engineer into the regulatory sequence. |
+| `target_motif` | `"GAATATTC"` | Specific transcription factor binding motif to engineer into the regulatory sequence. Supports standard IUPAC nucleotide ambiguity codes (`R, Y, S, W, K, M, B, D, H, V, N`, e.g., `"CANNTG"` or `"GAATWTTC"`). |
 | `motif_threshold` | `0.8` | Biochemical similarity threshold; candidate sequence windows with $\ge 80\%$ sequence identity to the target motif are recognized as prospective sites for directed motif formation. |
 | `protect_motif` | `True` | Automatically shields established motifs from subsequent point mutations and destructive crossover cut points. |
 

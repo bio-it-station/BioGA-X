@@ -1,7 +1,9 @@
 import numpy as np
 import random
+import re
 from typing import List, Optional, Tuple, Set
 from deap import creator
+from .config import IUPAC_DNA, IUPAC_RNA
 
 def smooth_array(arr, window_size):
     kernel = np.ones(window_size)
@@ -696,35 +698,97 @@ class BiochemicalMotifAttractor:
     Biochemical motif attractor and protection operator.
     
     1. Motif Protection:
-       Identifies exact occurrences of target_motif in the sequence. If protect_motif is True,
-       marks the motif region as masked (mask[idx:idx+k] = True) so that crossovers and mutators
-       will not alter or disrupt it.
+       Identifies matches of target_motif in the sequence (supporting standard IUPAC
+       nucleotide ambiguity codes such as R, Y, S, W, K, M, B, D, H, V, N for DNA/RNA).
+       If protect_motif is True, marks the motif region as masked (mask[idx:idx+k] = True)
+       so that crossovers and mutators will not alter or disrupt it.
        
     2. Biochemical Substitution Matrix Similarity:
        - DNA/RNA: Evaluated using Transition vs Transversion weights via Bio.Align.substitution_matrices TRANS.
+         For degenerate IUPAC positions, similarity is the maximum TRANS score across all allowed bases.
        - PROTEIN: Evaluated using physicochemical properties via BLOSUM62.
        - Evaluates candidate sliding windows across the sequence that are not already masked.
        
     3. Instant Attraction Trigger:
        If a candidate window's biochemical similarity exceeds threshold, the window is instantly
-       mutated to the target motif, and if protect_motif is True, locked in place.
+       resolved to a valid concrete motif sequence (preserving bases that already satisfy IUPAC
+       positions and selecting the biochemically closest valid base for mismatches), and if
+       protect_motif is True, locked in place.
     """
     def __init__(self, target_motif: str, seq_type: str = "DNA", threshold: float = 0.8, protect_motif: bool = True):
         self.target_motif = target_motif.strip().upper()
         self.seq_type = str(seq_type).upper()
+        self.is_protein = "PROTEIN" in self.seq_type
         self.threshold = threshold
         self.protect_motif = protect_motif
         self.k = len(self.target_motif)
         
         from Bio.Align import substitution_matrices
-        if "PROTEIN" in self.seq_type:
+        if self.is_protein:
             self.matrix = substitution_matrices.load("BLOSUM62")
             self.alphabet = list("ACDEFGHIKLMNPQRSTVWY")
+            self._dna_allowed: List[Tuple[str, ...]] = []
+            self._match_pattern = re.compile(re.escape(self.target_motif)) if self.k > 0 else None
         else:
             self.matrix = substitution_matrices.load("TRANS")
             self.alphabet = list("ACGT")
             if "RNA" in self.seq_type:
                 self.target_motif = self.target_motif.replace('T', 'U')
+                valid_chars = set(IUPAC_RNA.keys())
+            else:
+                self.target_motif = self.target_motif.replace('U', 'T')
+                valid_chars = set(IUPAC_DNA.keys())
+
+            invalid = [c for c in self.target_motif if c not in valid_chars]
+            if invalid:
+                raise ValueError(
+                    f"Target motif '{self.target_motif}' contains invalid IUPAC characters for {self.seq_type}: {set(invalid)}"
+                )
+
+            self._dna_allowed = [IUPAC_DNA[c.replace('U', 'T')] for c in self.target_motif]
+            if self.k > 0:
+                regex_body = "".join(
+                    f"[{''.join(bases)}]" if len(bases) > 1 else bases[0]
+                    for bases in self._dna_allowed
+                )
+                self._match_pattern = re.compile(regex_body)
+            else:
+                self._match_pattern = None
+
+        # Precompute fast dict lookup (avoids Biopython Array.__contains__ rebuilding keys() on every lookup)
+        mat_alpha = self.matrix.alphabet
+        self._matrix_dict = {
+            (c1, c2): float(self.matrix[c1, c2])
+            for c1 in mat_alpha
+            for c2 in mat_alpha
+        }
+
+        # Precompute (k, 128) ASCII lookup table for O(k * L) vectorized sliding-window similarity
+        self._pos_score_lut = np.zeros((self.k, 128), dtype=np.float64)
+        if self.k > 0:
+            if self.is_protein:
+                self._norm_denom = float(self.k)
+                for j, b in enumerate(self.target_motif):
+                    max_s = self._matrix_dict[(b, b)]
+                    min_s = min(self._matrix_dict[(x, b)] for x in self.alphabet)
+                    range_s = max_s - min_s
+                    if range_s > 0:
+                        for code in range(128):
+                            ch = chr(code)
+                            curr_s = self._matrix_dict.get((ch, b), min_s)
+                            self._pos_score_lut[j, code] = (curr_s - min_s) / range_s
+            else:
+                # In TRANS: match score is 5.0, transversion is 0.0
+                self._norm_denom = float(self.k * 5.0)
+                for j, allowed in enumerate(self._dna_allowed):
+                    for code in range(128):
+                        base_a = chr(code).upper().replace('U', 'T')
+                        self._pos_score_lut[j, code] = max(
+                            self._matrix_dict.get((base_a, cand), 0.0)
+                            for cand in allowed
+                        )
+        else:
+            self._norm_denom = 1.0
 
     def calc_similarity(self, window_seq: str) -> float:
         """
@@ -732,49 +796,72 @@ class BiochemicalMotifAttractor:
         """
         if len(window_seq) != self.k or self.k == 0:
             return 0.0
-            
-        if "PROTEIN" in self.seq_type:
-            total_sim = 0.0
-            for a, b in zip(window_seq, self.target_motif):
-                max_s = self.matrix[b, b]
-                min_s = min(self.matrix[x, b] for x in self.alphabet)
-                curr_s = self.matrix[a, b] if (a, b) in self.matrix else min_s
-                range_s = max_s - min_s
-                total_sim += (curr_s - min_s) / range_s if range_s > 0 else 0.0
-            return total_sim / self.k
-        else:
-            # DNA / RNA using TRANS matrix (A, T, C, G)
-            total_score = 0.0
-            for a, b in zip(window_seq, self.target_motif):
-                base_a = a.replace('U', 'T')
-                base_b = b.replace('U', 'T')
-                if (base_a, base_b) in self.matrix:
-                    score = self.matrix[base_a, base_b]
-                else:
-                    score = 0.0
-                total_score += score
-            # In TRANS: match score is 5.0, transversion is 0.0
-            return total_score / (self.k * 5.0)
+
+        lut = self._pos_score_lut
+        total = 0.0
+        for j, ch in enumerate(window_seq):
+            code = ord(ch)
+            total += lut[j, code if code < 128 else 0]
+        return float(total / self._norm_denom)
+
+    def resolve_motif_window(self, window_seq: List[str], use_u: bool = False) -> List[str]:
+        """
+        Resolve a candidate window into a concrete sequence matching target_motif.
+        For IUPAC nucleotide codes, keeps bases that already satisfy the code and
+        replaces mismatches with the biochemically closest valid base (ties broken randomly).
+        """
+        if self.is_protein:
+            return list(self.target_motif)
+
+        resolved: List[str] = []
+        mat_dict = self._matrix_dict
+        for a, allowed in zip(window_seq, self._dna_allowed):
+            base_a = a.upper().replace('U', 'T')
+            if base_a in allowed:
+                chosen = base_a
+            else:
+                scored = [
+                    (mat_dict.get((base_a, c), 0.0), c)
+                    for c in allowed
+                ]
+                max_score = max(s for s, _ in scored)
+                best_candidates = [c for s, c in scored if s == max_score]
+                chosen = random.choice(best_candidates)
+            if use_u and chosen == 'T':
+                chosen = 'U'
+            resolved.append(chosen)
+        return resolved
+
+    def find_match_positions(self, seq_str: str, overlapping: bool = False) -> List[int]:
+        """
+        Find start indices where target_motif matches in seq_str (supports IUPAC codes for DNA/RNA).
+        """
+        if self.k == 0 or len(seq_str) < self.k or self._match_pattern is None:
+            return []
+        norm = seq_str.upper() if self.is_protein else seq_str.upper().replace('U', 'T')
+        if overlapping:
+            return [m.start() for m in re.finditer(f"(?=({self._match_pattern.pattern}))", norm)]
+        return [m.start() for m in self._match_pattern.finditer(norm)]
+
+    def count_matches(self, seq_str: str) -> int:
+        """
+        Count non-overlapping occurrences of target_motif in seq_str (supports IUPAC codes for DNA/RNA).
+        """
+        return len(self.find_match_positions(seq_str, overlapping=False))
 
     def scan_and_protect_mask(self, seq_str: str, mask: List[bool]) -> List[bool]:
         """
-        Scan sequence for exact matches of target_motif and protect them in mask.
+        Scan sequence for matches of target_motif and protect them in mask.
         """
         m = list(mask)
         L = len(seq_str)
         if self.k == 0 or L < self.k or not self.protect_motif:
             return m
             
-        target = self.target_motif
-        start = 0
-        while True:
-            idx = seq_str.find(target, start)
-            if idx == -1:
-                break
+        for idx in self.find_match_positions(seq_str, overlapping=False):
             for p in range(idx, idx + self.k):
                 if p < len(m):
                     m[p] = True
-            start = idx + self.k
         return m
 
     def scan_and_protect(self, individual):
@@ -801,27 +888,43 @@ class BiochemicalMotifAttractor:
             ind.mask = mask
             return ind
 
-        # 1. First, protect any already exact motifs in the sequence
+        # 1. First, protect any already matching motifs in the sequence
         seq_str = "".join(seq)
         mask = self.scan_and_protect_mask(seq_str, mask)
 
-        # 2. Slide window across sequence to find the best candidate window that does not overlap with protected mask
+        # 2. Vectorized sliding window across sequence to find the best unmasked candidate window
         best_sim = -1.0
         best_idx = -1
-        
-        for i in range(L - self.k + 1):
-            if any(mask[i : i + self.k]):
-                continue
-                
-            w = "".join(seq[i : i + self.k])
-            sim = self.calc_similarity(w)
-            if sim > best_sim:
-                best_sim = sim
-                best_idx = i
+
+        n_win = L - self.k + 1
+        mask_arr = np.zeros(L, dtype=np.int32)
+        if mask:
+            m_len = min(len(mask), L)
+            mask_arr[:m_len] = mask[:m_len]
+        cs = np.empty(L + 1, dtype=np.int32)
+        cs[0] = 0
+        np.cumsum(mask_arr, out=cs[1:])
+        invalid = (cs[self.k:] - cs[:-self.k]) > 0
+
+        if not np.all(invalid):
+            codes = np.frombuffer(seq_str.encode("ascii", "replace"), dtype=np.uint8)
+            sims = np.zeros(n_win, dtype=np.float64)
+            lut = self._pos_score_lut
+            for j in range(self.k):
+                sims += lut[j, codes[j : j + n_win]]
+            sims /= self._norm_denom
+            sims[invalid] = -1.0
+            best_idx = int(np.argmax(sims))
+            best_sim = float(sims[best_idx])
 
         # 3. If best candidate reaches or exceeds threshold, trigger instant motif formation
         if best_sim >= self.threshold and best_idx != -1:
-            seq[best_idx : best_idx + self.k] = list(self.target_motif)
+            use_u = ("RNA" in self.seq_type) and (
+                ("U" in seq or "u" in seq) or ("T" not in seq and "t" not in seq)
+            )
+            seq[best_idx : best_idx + self.k] = self.resolve_motif_window(
+                seq[best_idx : best_idx + self.k], use_u=use_u
+            )
             if self.protect_motif:
                 for p in range(best_idx, best_idx + self.k):
                     mask[p] = True

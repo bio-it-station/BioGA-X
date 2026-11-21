@@ -1,7 +1,9 @@
+import os
 import random
+import multiprocessing as mp
 import numpy as np
 import pandas as pd
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 from deap import base, creator, tools
 from Bio import Align
 from dataclasses import dataclass
@@ -16,6 +18,34 @@ from .operators import (
     BackgroundMutations, resolve_cds_boundaries,
     BiochemicalMotifAttractor
 )
+
+
+def _make_nw_aligner() -> Align.PairwiseAligner:
+    aligner = Align.PairwiseAligner()
+    aligner.mode = 'global'
+    aligner.match_score = 1.0
+    aligner.mismatch_score = -1.0
+    aligner.open_gap_score = -10
+    aligner.extend_gap_score = -0.5
+    return aligner
+
+
+_WORKER_ALIGNER: Optional[Align.PairwiseAligner] = None
+
+
+def _init_nw_worker():
+    global _WORKER_ALIGNER
+    _WORKER_ALIGNER = _make_nw_aligner()
+
+
+def _nw_worker_task(args: Tuple[str, str]) -> float:
+    seq, ref = args
+    global _WORKER_ALIGNER
+    if _WORKER_ALIGNER is None:
+        _WORKER_ALIGNER = _make_nw_aligner()
+    best_alignment = _WORKER_ALIGNER.align(seq, ref)[0]
+    aln_len = best_alignment.shape[1]
+    return (best_alignment.counts().identities / aln_len) if aln_len > 0 else 0.0
 
 
 @dataclass
@@ -82,6 +112,9 @@ class EvolutionEngine:
 
         self.toolbox = base.Toolbox()
         self._setup_deap()
+        self._aligner = _make_nw_aligner()
+        self._sim_cache: Dict[str, float] = {}
+        self._nw_pool = None
 
     def _setup_deap(self):
         # Setup fitness (higher CNN score is better, higher similarity is better)
@@ -139,17 +172,50 @@ class EvolutionEngine:
         self.toolbox.register("population", tools.initRepeat, list, self.toolbox.individual)
         return self.toolbox.population(n=self.config.pop_size)
 
+    def _get_nw_pool(self):
+        if self._nw_pool is None:
+            try:
+                avail_cpus = len(os.sched_getaffinity(0))
+            except AttributeError:
+                avail_cpus = os.cpu_count() or 1
+            n_workers = min(8, avail_cpus)
+            if n_workers > 1:
+                try:
+                    ctx = mp.get_context("forkserver")
+                    self._nw_pool = ctx.Pool(processes=n_workers, initializer=_init_nw_worker)
+                except Exception:
+                    self._nw_pool = False  # Disable pool if forkserver is unavailable
+            else:
+                self._nw_pool = False
+        return self._nw_pool if self._nw_pool is not False else None
+
+    def _close_nw_pool(self):
+        if self._nw_pool not in (None, False):
+            try:
+                self._nw_pool.close()
+                self._nw_pool.join()
+            except Exception:
+                pass
+        self._nw_pool = None
+
     def _needleman_wunsch_similarity(self, seq: str, ref: str) -> float:
-        aligner = Align.PairwiseAligner()
-        aligner.mode = 'global'
-        aligner.match_score = 1.0
-        aligner.mismatch_score = -1.0
-        aligner.open_gap_score = -10
-        aligner.extend_gap_score = -0.5
-        
-        alignments = aligner.align(seq, ref)
+        L = len(ref)
+        if L == 0:
+            return 0.0
+        # Exact mathematical shortcut: with match=+1, mismatch=-1, open_gap=-10, extend_gap=-0.5,
+        # any gapped alignment of two equal-length strings scores <= L - 21,
+        # while ungapped scores L - 2*mismatches. Hence for mismatches <= 10, ungapped is strictly optimal.
+        if len(seq) == L:
+            seq_b = np.frombuffer(seq.encode("ascii", "replace"), dtype=np.uint8)
+            ref_b = np.frombuffer(ref.encode("ascii", "replace"), dtype=np.uint8)
+            if len(seq_b) == L and len(ref_b) == L:
+                mismatches = int(np.count_nonzero(seq_b != ref_b))
+                if mismatches <= 10:
+                    return (L - mismatches) / L
+
+        alignments = self._aligner.align(seq, ref)
         best_alignment = alignments[0]
-        aln_len = best_alignment.shape[1] 
+        aln_len = best_alignment.shape[1]
 
         matches = best_alignment.counts().identities
         return (matches / aln_len) if aln_len > 0 else 0.0
@@ -162,9 +228,43 @@ class EvolutionEngine:
         seqs_str = ["".join(ind) for ind in valid_inds]
         cnn_scores = self.model.predict(seqs_str)
 
+        if getattr(self, "_sim_cache_ref", None) != ref_seq:
+            self._sim_cache = {}
+            self._sim_cache_ref = ref_seq
+
+        ref_len = len(ref_seq)
+        ref_b = np.frombuffer(ref_seq.encode("ascii", "replace"), dtype=np.uint8)
+        need_nw: List[str] = []
+        seen_need = set()
+
+        for seq in seqs_str:
+            if seq in self._sim_cache or seq in seen_need:
+                continue
+            if ref_len == 0:
+                self._sim_cache[seq] = 0.0
+                continue
+            if len(seq) == ref_len:
+                seq_b = np.frombuffer(seq.encode("ascii", "replace"), dtype=np.uint8)
+                if len(seq_b) == ref_len and len(ref_b) == ref_len:
+                    mismatches = int(np.count_nonzero(seq_b != ref_b))
+                    if mismatches <= 10:
+                        self._sim_cache[seq] = (ref_len - mismatches) / ref_len
+                        continue
+            seen_need.add(seq)
+            need_nw.append(seq)
+
+        if need_nw:
+            pool = self._get_nw_pool() if (len(need_nw) >= 8 and ref_len >= 200) else None
+            if pool is not None:
+                nw_scores = pool.map(_nw_worker_task, [(s, ref_seq) for s in need_nw])
+                for s, sc in zip(need_nw, nw_scores):
+                    self._sim_cache[s] = sc
+            else:
+                for s in need_nw:
+                    self._sim_cache[s] = self._needleman_wunsch_similarity(s, ref_seq)
+
         for ind, cnn_score, seq in zip(valid_inds, cnn_scores, seqs_str):
-            sim_score = self._needleman_wunsch_similarity(seq, ref_seq)
-            ind.fitness.values = (float(cnn_score), float(sim_score))
+            ind.fitness.values = (float(cnn_score), float(self._sim_cache[seq]))
 
     def _select_right_upper_topk(
         self, fits: np.ndarray, w: Optional[float] = None
@@ -182,6 +282,12 @@ class EvolutionEngine:
 
     def evolve(self, seed_sequence: str, seed_mask: List[bool] = None) -> EvolutionResult:
         """Execute the complete NSGA-II evolution workflow."""
+        try:
+            return self._evolve_impl(seed_sequence, seed_mask)
+        finally:
+            self._close_nw_pool()
+
+    def _evolve_impl(self, seed_sequence: str, seed_mask: List[bool] = None) -> EvolutionResult:
         if seed_mask is None:
             seed_mask = [False] * len(seed_sequence)
         else:
@@ -230,7 +336,7 @@ class EvolutionEngine:
 
         if self.config.target_motif:
             target_m = self.config.target_motif
-            ind_counts = ["".join(x).count(target_m) for x in pop]
+            ind_counts = [self.motif_attractor.count_matches("".join(x)) for x in pop]
             motif_present = sum(1 for c in ind_counts if c > 0)
             motif_rate = motif_present / len(pop)
             motif_avg_count = float(np.mean(ind_counts))
@@ -329,7 +435,7 @@ class EvolutionEngine:
 
             if self.config.target_motif:
                 target_m = self.config.target_motif
-                ind_counts = ["".join(x).count(target_m) for x in pop]
+                ind_counts = [self.motif_attractor.count_matches("".join(x)) for x in pop]
                 motif_present = sum(1 for c in ind_counts if c > 0)
                 motif_rate = motif_present / len(pop)
                 motif_avg_count = float(np.mean(ind_counts))

@@ -4,6 +4,7 @@ Provides high-flexibility visualization tools for GA evolution results (Evolutio
 and generated sequence populations.
 """
 
+import re
 import warnings
 from typing import List, Optional, Sequence, Tuple, Union
 
@@ -14,7 +15,7 @@ from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 import numpy as np
 import pandas as pd
 
-from .config import BioGAXConfig, SequenceType
+from .config import BioGAXConfig, IUPAC_DNA, SequenceType
 from .engine import EvolutionResult
 
 try:
@@ -113,7 +114,7 @@ def plot_sequence_logo(
         base_alphabet = config.alphabet
     else:
         unique_chars = sorted(set(ref_seq.upper()))
-        if all(c in "ACGTU" for c in unique_chars):
+        if all(c in "ACGTUN" for c in unique_chars):
             base_alphabet = list("ACGU") if "U" in unique_chars else list("ACGT")
         else:
             base_alphabet = list("ACDEFGHIKLMNPQRSTVWY")
@@ -991,16 +992,33 @@ def plot_motif_distribution(
     num_seqs = len(sequences)
     counts = np.zeros(max(1, L - k + 1), dtype=float)
 
+    # Determine whether to match with IUPAC nucleotide codes or exact literal residues
+    is_nucleotide_motif = False
+    if config is not None and hasattr(config, "seq_type"):
+        is_nucleotide_motif = config.seq_type in (SequenceType.DNA, SequenceType.RNA)
+    else:
+        nuc_bases = set("ACGTUN")
+        iupac_chars = set(IUPAC_DNA.keys()) | {"U"}
+        if all(set(s.upper()).issubset(nuc_bases) for s in sequences) and set(resolved_motif).issubset(iupac_chars):
+            is_nucleotide_motif = True
+
+    if is_nucleotide_motif:
+        pattern_str = "".join(
+            f"[{''.join(IUPAC_DNA[c.replace('U', 'T')])}]"
+            if len(IUPAC_DNA[c.replace('U', 'T')]) > 1
+            else IUPAC_DNA[c.replace('U', 'T')][0]
+            for c in resolved_motif
+        )
+        lookahead_re = re.compile(f"(?=({pattern_str}))")
+    else:
+        lookahead_re = re.compile(f"(?=({re.escape(resolved_motif)}))")
+
     for s in sequences:
-        s_upper = s.upper()
-        start = 0
-        while True:
-            idx = s_upper.find(resolved_motif, start)
-            if idx == -1:
-                break
+        s_norm = s.upper().replace("U", "T") if is_nucleotide_motif else s.upper()
+        for m in lookahead_re.finditer(s_norm):
+            idx = m.start()
             if idx < len(counts):
                 counts[idx] += 1
-            start = idx + 1
 
     rates = (counts / num_seqs) * 100.0
     cutoff = min_rate * 100.0 if min_rate < 1.0 else min_rate
@@ -1146,5 +1164,3 @@ def plot_motif_distribution(
 
 
 plot_motif_positions = plot_motif_distribution
-
-plot_final_pareto_scatter = plot_pareto_scatter

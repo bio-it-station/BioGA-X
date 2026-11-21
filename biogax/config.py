@@ -1,11 +1,35 @@
 from dataclasses import dataclass
 from enum import Enum
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 class SequenceType(str, Enum):
     DNA = "DNA"
     RNA = "RNA"
     PROTEIN = "PROTEIN"
+
+# Standard IUPAC Nucleotide Ambiguity Codes (DNA and RNA)
+IUPAC_DNA: Dict[str, Tuple[str, ...]] = {
+    "A": ("A",),
+    "C": ("C",),
+    "G": ("G",),
+    "T": ("T",),
+    "R": ("A", "G"),
+    "Y": ("C", "T"),
+    "S": ("G", "C"),
+    "W": ("A", "T"),
+    "K": ("G", "T"),
+    "M": ("A", "C"),
+    "B": ("C", "G", "T"),
+    "D": ("A", "G", "T"),
+    "H": ("A", "C", "T"),
+    "V": ("A", "C", "G"),
+    "N": ("A", "C", "G", "T"),
+}
+
+IUPAC_RNA: Dict[str, Tuple[str, ...]] = {
+    k.replace("T", "U"): tuple(b.replace("T", "U") for b in v)
+    for k, v in IUPAC_DNA.items()
+}
 
 @dataclass
 class BioGAXConfig:
@@ -41,7 +65,7 @@ class BioGAXConfig:
     is_synonymous: bool = True       # Whether to enforce synonymous mutations in CDS when cds_start is provided.
     
     # Motif attraction & protection settings
-    target_motif: Optional[str] = None   # Target motif sequence to attract and protect (e.g. 'GAATATTC' or 'RGD')
+    target_motif: Optional[str] = None   # Target motif sequence to attract and protect (supports IUPAC nucleotide codes for DNA/RNA, e.g. 'GAATATTC', 'CANNTG', or 'RGD')
     motif_threshold: float = 0.8         # Biochemical similarity threshold (0.0 to 1.0) to trigger instant motif formation
     protect_motif: bool = True           # Whether to lock and protect formed motif from crossover/mutation
 
@@ -57,12 +81,12 @@ class BioGAXConfig:
             self.target_motif = self.target_motif.strip().upper()
             if self.seq_type == SequenceType.RNA:
                 self.target_motif = self.target_motif.replace('T', 'U')
+                valid_chars = set(IUPAC_RNA.keys())
             elif self.seq_type == SequenceType.DNA:
                 self.target_motif = self.target_motif.replace('U', 'T')
-            
-            valid_chars = set(self.alphabet)
-            if self.seq_type == SequenceType.RNA:
-                valid_chars = set([c.replace('T', 'U') for c in self.alphabet])
+                valid_chars = set(IUPAC_DNA.keys())
+            else:
+                valid_chars = set(self.alphabet)
             invalid = [c for c in self.target_motif if c not in valid_chars]
             if invalid:
                 raise ValueError(

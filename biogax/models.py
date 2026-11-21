@@ -143,6 +143,13 @@ class TorchModelWrapper:
         for char in list(self.alphabet):
             self.char_to_idx[char.lower()] = self.char_to_idx[char]
 
+        # Precompute 128-entry ASCII lookup table for vectorized one-hot encoding
+        self._char_lut = np.full(128, -1, dtype=np.int32)
+        for char, idx in self.char_to_idx.items():
+            code = ord(char)
+            if code < 128:
+                self._char_lut[code] = idx
+
         # 3. Multi-input configuration: fallback to default behavior (single one-hot branch) if unspecified
         self.feature_extractors: List[FeatureFn] = feature_extractors or [self._seq_to_onehot]
         n_inputs = len(self.feature_extractors)
@@ -171,9 +178,12 @@ class TorchModelWrapper:
 
         # Initialize base matrix (SeqLen, Channels)
         onehot = np.zeros((self.config.max_seq_len, self.num_channels), dtype=np.float32)
-        for i, char in enumerate(seq[:self.config.max_seq_len]):
-            if char in self.char_to_idx:
-                onehot[i, self.char_to_idx[char]] = 1.0
+        trunc = seq[:self.config.max_seq_len]
+        if trunc:
+            codes = np.frombuffer(trunc.encode("ascii", "replace"), dtype=np.uint8)
+            idx = self._char_lut[codes]
+            valid = idx >= 0
+            onehot[np.nonzero(valid)[0], idx[valid]] = 1.0
 
         # Transpose to (C, L) format if needed
         if self.channel_first:

@@ -1,4 +1,4 @@
-from .config import BioGAXConfig, SequenceType
+from .config import BioGAXConfig, IUPAC_DNA, IUPAC_RNA, SequenceType
 from .converter import convert_to_pt
 from .engine import EvolutionEngine, EvolutionResult
 from .models import BaseModelWrapper, TorchModelWrapper
@@ -22,12 +22,13 @@ from .visualization import (
     plot_motif_distribution,
     plot_motif_positions,
     plot_pareto_scatter,
-    plot_final_pareto_scatter,
     plot_sequence_logo,
 )
 
 __all__ = [
     "BioGAXConfig",
+    "IUPAC_DNA",
+    "IUPAC_RNA",
     "SequenceType",
     "convert_to_pt",
     "BaseModelWrapper",

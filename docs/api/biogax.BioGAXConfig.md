@@ -30,7 +30,7 @@ Central configuration dataclass managing all genetic algorithm hyperparameters, 
 | `cds_end` | `Optional[int]` | `None` | Exclusive end position of the CDS. If `None`, dynamically calculated based on sequence length and `has_stop_codon`. |
 | `has_stop_codon` | `bool` | `False` | Whether the sequence/CDS terminates with a stop codon. If `True`, the terminal 3 nucleotides are automatically protected. |
 | `is_synonymous` | `bool` | `True` | Whether to strictly enforce synonymous codon mutations in the CDS when `seq_type == SequenceType.RNA` and `cds_start` is specified. |
-| `target_motif` | `Optional[str]` | `None` | Target motif sequence to attract and protect (e.g. `'GAATATTC'` or `'RGD'`). Validated and normalized in `__post_init__`. |
+| `target_motif` | `Optional[str]` | `None` | Target motif sequence to attract and protect (e.g. `'GAATATTC'`, `'CANNTG'`, or `'RGD'`). Supports standard IUPAC nucleotide ambiguity codes (`A, C, G, T/U, R, Y, S, W, K, M, B, D, H, V, N`) for DNA/RNA. Validated and normalized in `__post_init__`. |
 | `motif_threshold` | `float` | `0.8` | Biochemical similarity threshold ($0.0 \sim 1.0$) to trigger instant motif formation during evolution. |
 | `protect_motif` | `bool` | `True` | Whether to lock and shield formed motif instances from crossover and mutation via boolean masking. |
 | `ig_steps` | `int` | `30` | Number of Riemann integral approximation steps for Captum Integrated Gradients (IG). |
@@ -44,7 +44,10 @@ Central configuration dataclass managing all genetic algorithm hyperparameters, 
 When `target_motif` is defined:
 1. Strips leading/trailing whitespace and converts to uppercase.
 2. Automatically converts `'T'` to `'U'` for RNA sequences, or `'U'` to `'T'` for DNA sequences.
-3. Validates motif characters against the modality alphabet; raises `ValueError` if invalid residues are present.
+3. Validates motif characters against the modality alphabet — including all 15 standard **IUPAC nucleotide ambiguity codes** (`A, C, G, T/U, R, Y, S, W, K, M, B, D, H, V, N`) for DNA/RNA, or the 20 canonical amino acids for Protein; raises `ValueError` if invalid residues are present.
+
+> **IUPAC Nucleotide Codes Supported (DNA / RNA):**
+> `R` (A/G), `Y` (C/T or C/U), `S` (G/C), `W` (A/T or A/U), `K` (G/T or G/U), `M` (A/C), `B` (C/G/T or C/G/U), `D` (A/G/T or A/G/U), `H` (A/C/T or A/C/U), `V` (A/C/G), and `N` (any base). Evolved sequences always remain concrete (`A, C, G, T/U`).
 
 ---
 
