@@ -25,10 +25,9 @@ If you use BioGA-X in your research, please cite our work:
 
     @article{tsai2026biogax,
         title   = {BioGA-X: A Multi-objective Genetic Algorithm via Explainable AI for Biological Sequence Optimization},
-        author  = {Tsai, Bing-Shiun and Su, En-Hsuan and Liu, Ming-Jung and Li, Hsou-min and Tsai, Huai-Kuang},
+        author  = {Coming soon ...},
         year    = {2026},
         note    = {Manuscript in preparation},
-        url     = {https://github.com/brent88310070/BioGA-X}
     }
 
 Support
