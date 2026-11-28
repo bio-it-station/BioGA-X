@@ -1,5 +1,43 @@
 /* BioGA-X Custom Documentation Styling */
 
+/* Responsive content width & clean layout across desktop, tablet, and mobile */
+.wy-nav-content-wrap {
+    background: #ffffff !important;
+}
+
+.wy-nav-content {
+    max-width: 1080px !important;
+    margin: 0 auto !important;
+    padding: 2em 3.2em !important;
+    background: #ffffff !important;
+}
+
+.rst-content img {
+    max-width: 100%;
+    height: auto;
+}
+
+@media screen and (max-width: 1024px) {
+    .wy-nav-content {
+        padding: 1.6em 2em !important;
+    }
+}
+
+@media screen and (max-width: 768px) {
+    .wy-nav-content {
+        max-width: 100% !important;
+        padding: 1.2em 1.1em !important;
+    }
+    .wy-table-responsive {
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    .wy-table-responsive table td:first-child,
+    table.docutils td:first-child {
+        min-width: 160px !important;
+    }
+}
+
 /* Narrow left sidebar on desktop (default 300px -> 230px) */
 @media screen and (min-width: 769px) {
     .wy-nav-side {
@@ -58,9 +96,17 @@
     box-shadow: none;
 }
 
-/* Home page hero logo */
+/* Home page hero logo & workflow abstract */
 .biogax-hero-logo {
+    max-width: 560px !important;
+    height: auto !important;
     margin-bottom: 20px;
+}
+
+.biogax-abstract-img {
+    max-width: 860px !important;
+    height: auto !important;
+    margin: 12px auto 24px auto;
 }
 
 /* Prevent table first column from breaking code words awkwardly */
