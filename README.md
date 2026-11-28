@@ -9,10 +9,10 @@
 </h1>
 
 <p align="center">
-  <b>A Multi-Objective Genetic Algorithm via Explainable AI for Biological Sequence Optimization</b>
+  <b>A multi-objective genetic algorithm framework via explainable AI for biological sequence optimization</b>
 </p>
 
-[**BioGA-X**](https://bioga-x.readthedocs.io/en/latest/index.html) is a simple, plug-and-play Python tool for optimizing **protein**, **DNA**, and **RNA** sequences. Just provide a trained deep learning model and a starting sequence — BioGA-X combines **Explainable AI (XAI)** with **Multi-Objective Genetic Algorithms (NSGA-II)** to boost predicted biological activity while keeping sequences close to nature.
+[**BioGA-X**](https://bioga-x.readthedocs.io/en/latest/index.html) is a simple, plug-and-play Python tool for optimizing **protein**, **DNA**, and **RNA** sequences. Just provide a trained deep learning model and a starting sequence — BioGA-X combines **Explainable AI (XAI)** with **Multi-Objective Genetic Algorithms (NSGA-II)** to boost predicted biological activity while keeping sequences close to original sequence.
 
 <p align="center">
   <img src="docs/_static/BioGA-X_abstract.png" alt="BioGA-X Workflow" width="100%" />
