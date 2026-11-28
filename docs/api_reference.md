@@ -13,10 +13,8 @@ api/biogax.EvolutionResult
 api/biogax.plot_sequence_logo
 api/biogax.plot_evolution_history
 api/biogax.plot_pareto_scatter
-api/biogax.plot_final_pareto_scatter
 api/biogax.plot_motif_trajectory
 api/biogax.plot_motif_distribution
-api/biogax.plot_motif_positions
 api/biogax.BaseCrossover
 api/biogax.XAIGuidedCrossover
 api/biogax.InFrameCrossover
@@ -26,10 +24,7 @@ api/biogax.XAIGuidedMutator
 api/biogax.SynonymousMutator
 api/biogax.StandardMutator
 api/biogax.BiochemicalMotifAttractor
-api/biogax.BackgroundMutations
-api/biogax.get_synonymous_codons
 api/biogax.translate_sequence
-api/biogax.resolve_cds_boundaries
 ```
 
 This page lists all public modules, classes, and functions in **BioGA-X**, organized in the order of a typical workflow: **Configure → Wrap Model → Evolve → Visualize** (plus low-level genetic operators and sequence utilities for custom extensions). Click any component to view its detailed parameters and usage examples.
@@ -102,14 +97,10 @@ This page lists all public modules, classes, and functions in **BioGA-X**, organ
   - Dual-axis convergence plot tracking model score and sequence similarity across generations with optional ±σ variation bands for Top-K and population averages.
 * - [`biogax.plot_pareto_scatter`](api/biogax.plot_pareto_scatter.md)
   - Multi-objective Pareto scatter plot showing the trade-off between predicted activity and sequence similarity, highlighting Top-K candidates.
-* - [`biogax.plot_final_pareto_scatter`](api/biogax.plot_final_pareto_scatter.md)
-  - Alias for `plot_pareto_scatter`.
 * - [`biogax.plot_motif_trajectory`](api/biogax.plot_motif_trajectory.md)
   - Tracks target motif presence rate (%) and average motif copy number per sequence across generations.
 * - [`biogax.plot_motif_distribution`](api/biogax.plot_motif_distribution.md)
   - Dual-panel spatial map showing where target motifs appear across the full sequence (top) and within a zoomed region of interest (bottom).
-* - [`biogax.plot_motif_positions`](api/biogax.plot_motif_positions.md)
-  - Alias for `plot_motif_distribution`.
 ```
 
 ---
@@ -158,18 +149,12 @@ This page lists all public modules, classes, and functions in **BioGA-X**, organ
   - Scans sequences for near-match motif windows using biochemical substitution matrices (BLOSUM62 for Protein / TRANS for DNA & RNA), guides mutations to complete target motifs, and locks completed motifs into a protection mask.
 ```
 
-### Background Utilities & Sequence Tools
+### Sequence Utilities
 
 ```{list-table}
 :widths: 35 65
 :header-rows: 0
 
-* - [`biogax.BackgroundMutations`](api/biogax.BackgroundMutations.md)
-  - Applies random substitutions, shuffling, reversals, insertions, and deletions to a seed sequence to build a diverse initial population.
-* - [`biogax.get_synonymous_codons`](api/biogax.get_synonymous_codons.md)
-  - Returns all synonymous codons for a given RNA triplet according to the standard genetic code.
 * - [`biogax.translate_sequence`](api/biogax.translate_sequence.md)
   - Translates an RNA coding sequence (CDS) into its corresponding amino acid sequence.
-* - [`biogax.resolve_cds_boundaries`](api/biogax.resolve_cds_boundaries.md)
-  - Resolves and validates `(cds_start, cds_end)` index boundaries based on sequence length and stop codon settings.
 ```

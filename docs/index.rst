@@ -20,7 +20,7 @@ BioGA-X's key features
 - **XAI-Guided Evolutionary Operators**: Uses Explainable AI (Integrated Gradients) to identify important functional sites and steer crossover and mutation toward flexible regions—accelerating optimization by over 2× compared to unguided search while protecting critical residues.
 - **Plug-and-Play Deep Learning Fitness**: Works with any pre-trained PyTorch, TensorFlow/Keras, or ONNX neural network (CNNs, Transformers, multi-input models, etc.) without retraining generative models.
 - **Multi-Objective Optimization (NSGA-II)**: Balances two competing goals at once—maximizing predicted biological activity and maintaining sequence similarity (via Needleman–Wunsch global alignment) to keep designs biologically realistic.
-- **Domain-Specific Biological Rules**: Supports customizable constraints across modalities, including user-defined residue protection masks for proteins, dynamic motif attraction and protection (using BLOSUM62 / TRANS matrices) for regulatory DNA, and strictly synonymous codon mutation with in-frame crossover for coding RNA.
+- **Domain-Specific Biological Rules**: Supports customizable constraints across modalities, including user-defined residue protection masks for proteins, dynamic motif attraction and protection for regulatory DNA, and strictly synonymous codon mutation with in-frame crossover for coding RNA.
 - **Unified Multi-Modal Support**: Handles protein, DNA, and RNA sequence engineering within a single consistent workflow.
 - **Modular & Built-In Visualization**: Easily customize genetic operators and hyperparameters, and inspect results with publication-ready plots (sequence logos, convergence curves, Pareto fronts, and motif maps).
 
