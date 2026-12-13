@@ -1,0 +1,23 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Backups & editor files
+.bak/
+*.bak
+.DS_Store
+Thumbs.db
+
+# Sphinx build output
+docs/_build/
+
+# Virtual environments
+.venv/
+venv/

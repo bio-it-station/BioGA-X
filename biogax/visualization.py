@@ -1164,3 +1164,4 @@ def plot_motif_distribution(
 
 
 plot_motif_positions = plot_motif_distribution
+plot_final_pareto_scatter = plot_pareto_scatter

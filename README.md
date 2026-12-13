@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://bioga-x.readthedocs.io/en/latest/index.html">
-    <img src="docs/_static/BioGA-X_LOGO.png" alt="BioGA-X Logo" width="85%" />
+    <img src="https://raw.githubusercontent.com/bio-it-station/BioGA-X/main/docs/_static/BioGA-X_LOGO.png" alt="BioGA-X Logo" width="85%" />
   </a>
 </p>
 
@@ -15,7 +15,7 @@
 [**BioGA-X**](https://bioga-x.readthedocs.io/en/latest/index.html) is a simple, plug-and-play Python tool for optimizing **protein**, **DNA**, and **RNA** sequences. Just provide a trained deep learning model and a starting sequence — BioGA-X combines **Explainable AI (XAI)** with **Multi-Objective Genetic Algorithms (NSGA-II)** to boost predicted biological activity while keeping sequences close to original sequence.
 
 <p align="center">
-  <img src="docs/_static/BioGA-X_abstract.png" alt="BioGA-X Workflow" width="100%" />
+  <img src="https://raw.githubusercontent.com/bio-it-station/BioGA-X/main/docs/_static/BioGA-X_abstract.png" alt="BioGA-X Workflow" width="100%" />
 </p>
 
 ---
@@ -127,5 +127,5 @@ If you use BioGA-X in your research, please cite:
 
 ## Support
 
-- Found a bug or want a new feature? Open an [Issue](https://github.com/brent88310070/BioGA-X/issues).
-- Have a question or idea? Join [GitHub Discussions](https://github.com/brent88310070/BioGA-X/discussions).
+- Found a bug or want a new feature? Open an [Issue](https://github.com/bio-it-station/BioGA-X/issues).
+- Have a question or idea? Join [GitHub Discussions](https://github.com/bio-it-station/BioGA-X/discussions).

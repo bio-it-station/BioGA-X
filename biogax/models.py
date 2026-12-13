@@ -6,7 +6,7 @@ import inspect
 from typing import Callable, List, Optional, Union
 import torch
 from captum.attr import IntegratedGradients
-from biogax import BioGAXConfig, SequenceType
+from .config import BioGAXConfig, SequenceType
 
 # Feature extractor: takes a sequence string and returns a numpy array for a single sequence (without batch dimension)
 FeatureFn = Callable[[Union[str, List[str]]], np.ndarray]

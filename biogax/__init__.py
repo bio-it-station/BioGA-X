@@ -14,6 +14,7 @@ from .operators import (
     SynonymousMutator,
     get_synonymous_codons,
     translate_sequence,
+    resolve_cds_boundaries,
     BiochemicalMotifAttractor,
 )
 from .visualization import (
@@ -22,10 +23,14 @@ from .visualization import (
     plot_motif_distribution,
     plot_motif_positions,
     plot_pareto_scatter,
+    plot_final_pareto_scatter,
     plot_sequence_logo,
 )
 
+__version__ = "1.0.0"
+
 __all__ = [
+    "__version__",
     "BioGAXConfig",
     "IUPAC_DNA",
     "IUPAC_RNA",
@@ -44,6 +49,7 @@ __all__ = [
     "BackgroundMutations",
     "get_synonymous_codons",
     "translate_sequence",
+    "resolve_cds_boundaries",
     "BiochemicalMotifAttractor",
     "EvolutionEngine",
     "EvolutionResult",

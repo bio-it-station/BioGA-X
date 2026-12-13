@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=77.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "biogax"
+version = "1.0.0"
+description = "A multi-objective genetic algorithm framework via explainable AI for biological sequence optimization"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.8"
+authors = [
+    { name = "BioGA-X Team", email = "brent88310070@gmail.com" },
+]
+keywords = [
+    "bioinformatics",
+    "genetic-algorithm",
+    "explainable-ai",
+    "xai",
+    "nsga-ii",
+    "protein-design",
+    "dna-design",
+    "rna-design",
+    "sequence-optimization",
+    "pytorch",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "torch",
+    "captum",
+    "deap",
+    "biopython",
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "logomaker",
+]
+
+[project.optional-dependencies]
+convert = [
+    "onnx",
+    "onnx2torch",
+    "tf2onnx",
+    "tensorflow",
+]
+docs = [
+    "sphinx>=7.0.0",
+    "sphinx-rtd-theme>=2.0.0",
+    "myst-parser>=2.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/bio-it-station/BioGA-X"
+Documentation = "https://bioga-x.readthedocs.io/en/latest/index.html"
+Repository = "https://github.com/bio-it-station/BioGA-X"
+Issues = "https://github.com/bio-it-station/BioGA-X/issues"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["biogax"]

@@ -40,7 +40,7 @@ If you use BioGA-X in your research, please cite our work:
 Support
 ^^^^^^^
 Found a bug or would like to see a feature implemented? Feel free to submit an
-`issue <https://github.com/brent88310070/BioGA-X/issues>`_. Have a question or would like to start a new discussion? Head over to `GitHub discussions <https://github.com/brent88310070/BioGA-X/discussions>`_. Your help to improve BioGA-X is highly appreciated.
+`issue <https://github.com/bio-it-station/BioGA-X/issues>`_. Have a question or would like to start a new discussion? Head over to `GitHub discussions <https://github.com/bio-it-station/BioGA-X/discussions>`_. Your help to improve BioGA-X is highly appreciated.
 
 .. toctree::
    :maxdepth: 1
